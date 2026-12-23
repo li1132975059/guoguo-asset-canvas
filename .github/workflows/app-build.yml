@@ -1,13 +1,10 @@
 name: 构建本地应用版（Mac / Windows）
-
 on:
   workflow_dispatch:
   push:
     tags: ["app-v*"]
-
 permissions:
   contents: write
-
 jobs:
   build:
     strategy:
@@ -21,24 +18,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: unzip app code
-        shell: bash
-        run: |
-          if [ ! -d app/src-tauri ]; then python3 -m zipfile -e guoguo-app-push.zip .; fi
-          ls app
-      - name: commit app source
-        if: matrix.os == 'macos-latest'
-        continue-on-error: true
-        shell: bash
-        run: |
-          git config user.name github-actions
-          git config user.email actions@github.com
-          git add app
-          git diff --cached --quiet || git commit -m 'add app source'
-          git push origin HEAD:main || true
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
@@ -49,7 +31,8 @@ jobs:
         working-directory: app
         run: npx --yes @tauri-apps/cli@2 icon src-tauri/icons/icon.png -o src-tauri/icons
       - name: 安装 Tauri CLI
-        run: npm install --prefix app
+        working-directory: app
+        run: npm install
       - name: 构建并挂到 Release
         uses: tauri-apps/tauri-action@v0
         env:
