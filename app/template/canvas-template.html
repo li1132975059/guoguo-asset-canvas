@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>果果资产画布</title>
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eef0f5;color:#22242c;overflow:hidden}
+header{height:64px;overflow-x:auto;white-space:nowrap;background:#fff;border-bottom:1px solid #e3e5ee;display:flex;align-items:center;gap:14px;padding:0 16px;position:relative;z-index:30}
+.file{color:#8a8fa3;font-size:11px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.total{font-size:21px;font-weight:750}.rec{color:#62a87c;font-size:12px;white-space:nowrap}
+.seg{display:flex;background:#f1f2f7;border-radius:10px;padding:3px}
+.seg button{white-space:nowrap;border:none;background:transparent;padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px;color:#8a8fa3}
+.seg button.on{background:#fff;color:#6c5ce7;font-weight:650;box-shadow:0 2px 8px rgba(60,64,90,.08)}
+.tools{margin-left:auto;display:flex;gap:6px;align-items:center}
+.tools button,.tools input{white-space:nowrap;border:1px solid #e3e5ee;background:#fff;border-radius:8px;padding:7px 10px;font:inherit;font-size:13px}
+.tools input{width:150px;-webkit-user-select:text;user-select:text}
+.tools button{cursor:pointer}.tools button:disabled{opacity:.4;cursor:default}
+#wrap{position:absolute;inset:64px 0 0 0;overflow:hidden;cursor:grab;background-image:radial-gradient(#d4d8e6 1px,transparent 1px);background-size:24px 24px}
+#world{position:absolute;left:0;top:0;width:6000px;height:8000px;transform-origin:0 0}
+svg{position:absolute;left:0;top:0;width:6000px;height:8000px;overflow:visible}
+path.link{fill:none;stroke:#b9bde0;stroke-width:2;cursor:pointer}
+path.link:hover,path.link.sel{stroke:#6c5ce7;stroke-width:3.5}
+path.rootlink{fill:none;stroke:#cfc8f5;stroke-width:2.5}
+path.temp{fill:none;stroke:#6c5ce7;stroke-width:2.5;stroke-dasharray:6 5}
+.node{position:absolute;background:#fff;border:1.5px solid #e0e3ef;border-radius:14px;padding:10px 14px;box-shadow:0 4px 16px rgba(60,64,90,.07);cursor:grab}
+.node.root{width:280px;background:#6c5ce7;color:#fff;border-color:#6c5ce7;text-align:center;box-shadow:0 16px 32px rgba(90,80,160,.22)}
+.node.cat{width:240px;border-color:#cfc8f5}
+.node.asset{width:262px;box-sizing:border-box}
+.node.total{cursor:default}
+.node.sel{border-color:#6c5ce7;box-shadow:0 0 0 3px rgba(108,92,231,.2)}
+.node.root.sel{border-color:#f5a623;box-shadow:0 0 0 4px rgba(245,166,35,.55),0 12px 30px rgba(48,50,90,.22)}
+.node.cat.sel{border-color:#f5a623;box-shadow:0 0 0 4px rgba(245,166,35,.45)}
+@keyframes lsFlow{to{stroke-dashoffset:-28}}
+path[data-lslink]{animation:lsFlow 1.1s linear infinite}
+.node.drop{border-color:#62a87c;box-shadow:0 0 0 4px rgba(98,168,124,.3)}
+.node.hit{border-color:#e0a052;box-shadow:0 0 0 4px rgba(224,160,82,.35)}
+.nm{font-weight:650;font-size:14px;line-height:1.35;word-break:break-all}
+.mt{color:#8a8fa3;font-size:12px;margin-top:3px}.root .mt{color:#d9d4ff}
+.amt{font-weight:700;margin-top:5px}.pct{color:#6c5ce7;font-weight:650}
+.badge{display:inline-block;background:#eef0ff;color:#6c5ce7;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:650;margin-right:6px}
+.badge.stale{background:#fdf0e2;color:#c47b2a}
+.port{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:#fff;border:2.5px solid #6c5ce7;transform:translateY(-50%);cursor:crosshair;z-index:2}
+.port.l{left:-8px}.port.r{right:-8px}
+.fold{position:absolute;right:8px;top:8px;width:22px;height:22px;border-radius:50%;border:1px solid #e0e3ef;background:#f7f8fc;cursor:pointer;font-size:13px;line-height:1;color:#6c5ce7}
+.edit{width:100%;font:inherit;font-weight:650;border:1px solid #6c5ce7;border-radius:6px;padding:2px 6px;-webkit-user-select:text;user-select:text}
+#menu{position:absolute;max-height:min(72vh,660px);overflow-y:auto;background:#fff;border:1px solid #e3e5ee;border-radius:12px;box-shadow:0 10px 30px rgba(60,64,90,.16);padding:6px;z-index:40;min-width:200px;display:none}
+#menu button{display:block;width:100%;text-align:left;border:none;background:none;padding:8px 12px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+#menu button:hover{background:#f1f2f7}#menu .sep{height:1px;background:#eef0f5;margin:5px 4px}
+#box{position:absolute;border:1.5px dashed #6c5ce7;background:rgba(108,92,231,.08);display:none;z-index:10;pointer-events:none}
+#toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);background:#22242c;color:#fff;border-radius:10px;padding:10px 16px;font-size:13px;z-index:50;display:none;max-width:90vw}
+#unified{position:absolute;right:16px;top:80px;width:248px;max-height:calc(100vh - 100px);overflow-y:auto;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid #e6e8f2;border-radius:18px;padding:16px;z-index:20;display:none;box-shadow:0 16px 44px rgba(48,50,90,.13)}
+#unified h3{margin:0 0 10px;font-size:14px;letter-spacing:.02em}
+#unified .u{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;font-size:13px;color:#3c4055}
+#unified .u:nth-child(even){background:#f7f8fc}
+#unified .u b{font-variant-numeric:tabular-nums;color:#22242c}
+.addBig{width:100%;margin-top:14px;padding:13px;border:none;border-radius:14px;background:linear-gradient(135deg,#7b6cf0,#6c5ce7);color:#fff;font:inherit;font-size:15px;font-weight:650;cursor:pointer;box-shadow:0 8px 20px rgba(108,92,231,.32);transition:transform .12s,box-shadow .12s}
+.addBig:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(108,92,231,.4)}
+.addChoice{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.addChoice button{padding:11px;border:1px solid #e0e3f2;border-radius:12px;background:#fbfbfe;font:inherit;font-size:14px;cursor:pointer;text-align:left;color:#33364a}
+.addChoice button:hover{background:#eef0ff;border-color:#c9c2f5}
+.addChoice input{padding:11px;border:1.5px solid #6c5ce7;border-radius:12px;font:inherit;font-size:14px;outline:none;width:100%;box-sizing:border-box}
+#unified .u.drop{background:#e7f7ee;outline:2px solid #34c759}
+#linkPanel{position:absolute;left:16px;top:80px;width:248px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid #e6e8f2;border-radius:18px;padding:16px;z-index:20;display:none;box-shadow:0 16px 44px rgba(48,50,90,.13)}
+#linkPanel h3{margin:0 0 10px;font-size:14px;letter-spacing:.02em}
+#linkPanel .u{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;font-size:13px;color:#5c4a26;cursor:pointer}
+#linkPanel .u:nth-child(even){background:#fdf3df}
+#linkPanel .u b{font-variant-numeric:tabular-nums;color:#7a4d00}
+.addBigOrange{width:100%;margin-top:14px;padding:13px;border:none;border-radius:14px;background:linear-gradient(135deg,#f7b733,#f5a623);color:#fff;font:inherit;font-size:15px;font-weight:650;cursor:pointer;box-shadow:0 8px 20px rgba(245,166,35,.35)}
+.hint{position:absolute;left:16px;bottom:14px;background:rgba(255,255,255,.94);border:1px solid #e3e5ee;border-radius:10px;padding:8px 12px;font-size:12px;color:#6b7086;z-index:20;max-width:92vw}
+</style></head><body>
+<header>
+ <div><div class="file" id="fileName"></div><div class="total" id="totalAmt"></div></div>
+ <div class="rec" id="rec"></div>
+ <div class="seg" id="seg">
+  <button data-mode="bucket" class="on">资产分类</button><button data-mode="financial">金融标签</button>
+  <button data-mode="region">地域标签</button><button data-mode="material">多资产分区</button>
+ </div>
+ <div class="tools">
+  <input id="search" placeholder="搜索资产，回车定位">
+  <button id="undoBtn" title="撤销 Ctrl+Z">撤销</button><button id="redoBtn" title="重做 Ctrl+Shift+Z">重做</button>
+  <button id="bindBtn" title="总资产捆绑移动开关">捆绑移动：开</button><button id="fitBtn">适应画布</button><button id="layoutBtn">自动排版</button>
+  <button id="importBtn">导入资产数据</button><input type="file" id="importFile" accept=".json" style="display:none"><button id="exportStruct">保存分类结构</button><button id="importStructBtn">导入分类结构</button><input type="file" id="importStructFile" accept=".json" style="display:none"><button id="exportJson">导出 JSON</button><button id="exportCsv">导出 CSV</button>
+ </div>
+</header>
+<style>@keyframes startIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}</style>
+<div id="startScreen" style="position:fixed;inset:0;background:#f4f5fa;z-index:100;display:none;overflow:auto;padding:48px;box-sizing:border-box">
+<div id="startInner" style="max-width:1100px;margin:0 auto;animation:startIn .45s cubic-bezier(.22,1,.36,1)">
+<h1 style="font-size:26px;margin:0 0 8px">选择资产账单</h1>
+<p style="color:#6b7086;margin:0 0 20px">点一份打开资产分类界面；勾选多份后点「打开所选」进入多资产分区界面。</p>
+<div style="display:flex;gap:10px;margin-bottom:18px">
+<button id="startSelectAll" style="background:#fff;border:1px solid #d8dbe8;border-radius:999px;padding:8px 18px;cursor:pointer">全选</button>
+<button id="startSelectNone" style="background:#fff;border:1px solid #d8dbe8;border-radius:999px;padding:8px 18px;cursor:pointer">取消全选</button>
+</div>
+<div id="startList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px"></div>
+<button id="startOpen" style="margin-top:24px;background:#6c5ce7;color:#fff;border:0;border-radius:14px;padding:14px 28px;font-size:16px;cursor:pointer">打开所选</button>
+<button id="startAll" style="margin-top:24px;margin-left:10px;background:#fff;border:1px solid #d8dbe8;border-radius:14px;padding:14px 28px;font-size:16px;cursor:pointer">全部打开</button>
+</div></div><div id="wrap"><div id="world"><svg id="svg"></svg><div id="nodes"></div></div><div id="box"></div>
+<button id="helpBtn" title="操作说明" style="position:absolute;right:290px;top:14px;width:34px;height:34px;border-radius:50%;border:1px solid #e0e3ef;background:#fff;font-size:17px;font-weight:700;color:#6c5ce7;cursor:pointer;z-index:30;box-shadow:0 6px 18px rgba(48,50,90,.12)">?</button><div class="hint" id="hint" style="display:none;right:332px;top:14px;bottom:auto;max-width:min(560px,calc(100vw - 360px))">操作说明：单击只能选一个，拖空白框选可多选资产、分类和资产证明框，框选后拖任一选中项全部移动、拖到分类或右侧统一分类全部链接，右键选中项可批量链接；Alt 或中键拖动平移，右键单击出菜单、右键长按拖动平移（空白/分类/资产框都一样），滚轮以鼠标为中心缩放。拖总资产整份账单捆绑移动（工具栏可关），拖分类框整条分支一起动，其他框自由移动、位置保留。双击分类折叠/展开，右键分类重命名/删除/新增（新增框出现在鼠标位置）；空分类灰色保留。左侧橙色面板是链接统计：底部按钮新增，或右键空白新建；从橙色框圆点拉线只能链接分类和总资产证明，选中橙色框后点分类也可添加/移除，点空白取消选中；双击橙色框改名；双击左右面板条目展开/收起资产明细，页面不移动。右侧统一分类汇总里右键分类可重命名/删除（删除后资产回到未汇总）。右侧大紫色「＋新增」可新增资产分类/金融标签/地域标签。Ctrl+Z 撤销。布局、归类、链接统计自动保存刷新不丢；「保存分类结构」下载补丁（不含金额），「导入资产数据」按平台+代码更新金额。</div></div>
+<canvas id="minimap" width="220" height="140" title="小地图：点击跳转" style="position:absolute;right:16px;bottom:16px;width:248px;background:rgba(255,255,255,.94);border:1px solid #e0e3ef;border-radius:14px;z-index:25;box-shadow:0 10px 28px rgba(48,50,90,.14);cursor:pointer"></canvas><div id="billBar" style="position:absolute;left:50%;transform:translateX(-50%);top:76px;z-index:22;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:70%"></div><div id="linkPanel"></div><div id="unified"></div><div id="menu"></div><div id="toast"></div>
+<script>
+const DATA=__ASSETS_JSON__;
+let state=JSON.parse(JSON.stringify(DATA));
+state.tag_registry=state.tag_registry||{financial:[],region:[],custom:[]};
+state.bucket_registry=(state.bucket_registry&&state.bucket_registry.length)?state.bucket_registry:[...new Set(state.assets.map(a=>a.bucket).filter(Boolean))];
+if(!state.bucket_registry.includes("待人工确认"))state.bucket_registry.push("待人工确认"); // 空分类也保留灰色显示，待确认同理
+let mode=(new Set((DATA.assets||[]).map(a=>a.platform).filter(Boolean)).size>1?"material":"bucket"),scale=.6,panX=24,panY=14;
+let selAssets=new Set(),selLink=null,hitId=null,boundMove=true,rightDragged=false,selRoot=null,selCat=null,selCats=new Set(),selRoots=new Set();
+let activeLinkStat=null,selUnified=null,selUnifiedCats=new Set(),expandedUnified=null,expandedLs=null,lastPanelClick={k:null,time:0},lastUniClick={name:null,idx:0},lastLsClick={id:null,time:0},collapsed=new Set(),pos={},history=[],future=[],lastCatClick={name:null,time:0};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money=c=>"¥ "+(c/100).toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const total=()=>visAssets().reduce((s,a)=>s+(a.market_value_cents||0),0);
+const modeLabel=()=>({bucket:"资产分类",financial:"金融标签",region:"地域标签",custom:"自定义标签",material:"多资产分区"}[mode]);
+const normPlatform=v=>{const t=String(v||"未知平台").trim();
+  if(/支付宝|蚂蚁/.test(t))return"支付宝";
+  if(/微信|理财通/.test(t))return"微信理财通";
+  if(/同花顺/.test(t))return"同花顺";
+  return t||"未知平台"};
+const identity=a=>normPlatform(a.platform)+"|"+(a.code||("name:"+String(a.name||"").replace(/\s+/g,"")));
+// 保存键只认页面生成时的原始材料名，导入新证明后 sources 变了也不能换键，否则刷新找不到已保存布局
+const STORE_VERSION=76;
+const STORE_SUFFIX=(DATA.sources||[]).map(x=>x.file_name).filter(Boolean).join(",")||"default";
+const STORE_KEY="guoguo-canvas-v"+STORE_VERSION+":"+STORE_SUFFIX;
+let migratedInfo=null; // 跨版本迁移成功后在初始化末尾提示用户
+const storeKey=()=>STORE_KEY;
+const assetKey=a=>mode+":asset:"+identity(a);
+const catKey=name=>mode+":cat:"+name;
+const rootKey=()=>mode+":root";
+let saveTimer=null;
+function saveNow(){try{localStorage.setItem(storeKey(),JSON.stringify({state,pos,collapsed:[...collapsed],mode,scale,panX,panY,boundMove}))}catch(e){}}
+function persist(){clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,250)}
+addEventListener("beforeunload",saveNow);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)saveNow()});
+function normalizeState(){ // 旧版本保存的状态可能缺字段，补齐再渲染，避免卡死
+  state.assets=Array.isArray(state.assets)?state.assets:[];
+  if(!Array.isArray(state.bucket_registry)||!state.bucket_registry.length)
+    state.bucket_registry=[...new Set(state.assets.map(a=>a.bucket).filter(Boolean))];
+  state.assets.forEach(a=>{if(a.bucket&&!state.bucket_registry.includes(a.bucket))state.bucket_registry.push(a.bucket)});
+  if(!state.bucket_registry.includes("待人工确认"))state.bucket_registry.push("待人工确认");
+  if(!state._ashare_defaults){state._ashare_defaults=1; // 默认兜底分类只补一次，用户删掉后不强行加回
+    ["A股科技","A股"].forEach(b=>{if(!state.bucket_registry.includes(b))state.bucket_registry.push(b)})}
+  if(!state.material_bucket_registry||typeof state.material_bucket_registry!=="object"){
+    state.material_bucket_registry={};
+    state.assets.forEach(a=>{
+      const pl=a.platform||"未知来源",b=a.bucket||"待人工确认";
+      state.material_bucket_registry[pl]=state.material_bucket_registry[pl]||[];
+      if(!state.material_bucket_registry[pl].includes(b))state.material_bucket_registry[pl].push(b);
+      if(a.linked_to){const [dest,db]=a.linked_to.split(" · ");if(dest&&db){state.material_bucket_registry[dest]=state.material_bucket_registry[dest]||[];if(!state.material_bucket_registry[dest].includes(db))state.material_bucket_registry[dest].push(db)}}
+    });
+  }
+  state.tag_registry=state.tag_registry||{};
+  ["financial","region","custom"].forEach(k=>{if(!Array.isArray(state.tag_registry[k]))state.tag_registry[k]=[]});
+  if(!Array.isArray(state.link_stats))state.link_stats=[];
+  state.link_stats.forEach(ls=>{if(!Array.isArray(ls.cats))ls.cats=[];if(!ls.name)ls.name="链接统计";
+    if(!Array.isArray(ls.roots))ls.roots=[];
+    ls.cats=ls.cats.filter(c=>!ls.roots.includes(c.split(" · ")[0]));
+    if(typeof ls.x!=="number")ls.x=400;if(typeof ls.y!=="number")ls.y=300});
+  state.assets.forEach(a=>{a.tags=a.tags||{financial:[],region:[],custom:[]}});
+}
+function ensureMaterialBucket(platform,bucket){
+  state.material_bucket_registry=state.material_bucket_registry||{};
+  state.material_bucket_registry[platform]=state.material_bucket_registry[platform]||[];
+  if(!state.material_bucket_registry[platform].includes(bucket))state.material_bucket_registry[platform].push(bucket);
+}
+function applySaved(d){
+  state=d.state;normalizeState();pos=d.pos||{};collapsed=new Set(d.collapsed||[]);
+  mode=d.mode||mode;scale=d.scale||scale;panX=d.panX??panX;panY=d.panY??panY;
+  if(typeof d.boundMove==='boolean')boundMove=d.boundMove;
+}
+// 当前版本状态若只是刚打开新画布时自动存下的默认分类（与 DATA 一致、无链接统计/自建分类），
+// 视为未动过，仍可迁移旧版手动分类——用户已打开过重新生成的画布时也能恢复；
+// 只要用户在新版里改过任何归类，就绝不被旧状态覆盖。
+function isUntouchedDefault(d){
+  const cur=new Map((d.state.assets||[]).map(a=>[identity(a),a]));
+  const tag1=(a,k)=>(((a.tags||{})[k]||[])[0]||"");
+  for(const a of DATA.assets||[]){const c=cur.get(identity(a));if(!c)continue;
+    if((c.bucket||"")!==(a.bucket||"")||(c.linked_to||"")!==(a.linked_to||""))return false;
+    for(const k of["financial","region","custom"])if(tag1(c,k)!==tag1(a,k))return false;}
+  if((d.state.link_stats||[]).length)return false;
+  const known=new Set([...(DATA.bucket_registry||[]),...(DATA.assets||[]).map(a=>a.bucket),
+    "待人工确认","A股科技","A股"].filter(Boolean));
+  return !(d.state.bucket_registry||[]).some(b=>!known.has(b));
+}
+// 扫描 localStorage 里所有旧版本存储键（来源文件名变了也能找到），
+// 选与当前资产 identity 重合最多的一份（同后缀优先、版本新优先）。
+function findOldSaved(){
+  const curIds=new Set((DATA.assets||[]).map(identity));let best=null;
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+    const m=k&&k.match(/^guoguo-canvas-v(\d+):(.*)$/);
+    if(!m||+m[1]>=STORE_VERSION)continue;
+    let d;try{d=JSON.parse(localStorage.getItem(k))}catch(e){continue}
+    if(!d||!d.state||!Array.isArray(d.state.assets))continue;
+    const overlap=d.state.assets.filter(a=>curIds.has(identity(a))).length;
+    if(!overlap)continue;
+    const cand={d,overlap,ver:+m[1],exact:m[2]===STORE_SUFFIX};
+    if(!best||cand.overlap>best.overlap||
+      (cand.overlap===best.overlap&&(cand.exact&&!best.exact||cand.exact===best.exact&&cand.ver>best.ver)))best=cand;}
+  return best;
+}
+// 把旧版手动分类/标签/链接/位置/链接统计按 identity 合并进当前新数据：
+// 金额与资产清单以新版为准，匹配不上的旧资产忽略，新资产保持默认分类补位。
+function migrateOldSaved(old){
+  const od=old.d,os=od.state;
+  const oldById=new Map(os.assets.map(a=>[identity(a),a]));
+  let matched=0;
+  state.assets.forEach(a=>{const o=oldById.get(identity(a));if(!o)return;matched++;
+    if(o.bucket)a.bucket=o.bucket;
+    a.linked_to=o.linked_to||null;
+    if(o.tags)a.tags=JSON.parse(JSON.stringify(o.tags));});
+  const union=(cur,oldArr)=>{const r=[...(cur||[])];
+    (oldArr||[]).forEach(x=>{if(x&&!r.includes(x))r.push(x)});return r};
+  state.bucket_registry=union(state.bucket_registry,os.bucket_registry);
+  state.material_bucket_registry=state.material_bucket_registry||{};
+  Object.entries(os.material_bucket_registry||{}).forEach(([pl,bs])=>{
+    state.material_bucket_registry[pl]=union(state.material_bucket_registry[pl],bs)});
+  state.tag_registry=state.tag_registry||{};
+  ["financial","region","custom"].forEach(k=>{
+    state.tag_registry[k]=union(state.tag_registry[k],(os.tag_registry||{})[k])});
+  if(Array.isArray(os.link_stats)&&os.link_stats.length)
+    state.link_stats=JSON.parse(JSON.stringify(os.link_stats));
+  if(os.category_links)state.category_links=os.category_links;
+  state.structure_assignments={...(os.structure_assignments||{}),...(state.structure_assignments||{})};
+  if(Array.isArray(os.hidden_platforms))state.hidden_platforms=os.hidden_platforms;
+  const curIds=new Set(state.assets.map(identity));
+  pos={};
+  Object.entries(od.pos||{}).forEach(([k,p])=>{
+    const ai=k.indexOf(":asset:");
+    if(ai>=0&&!curIds.has(k.slice(ai+7)))return; // 已清仓/不存在的资产位置忽略
+    if(p&&isFinite(p.x)&&isFinite(p.y))pos[k]=p;});
+  collapsed=new Set(od.collapsed||[]);
+  mode=od.mode||mode;scale=od.scale||scale;panX=od.panX??panX;panY=od.panY??panY;
+  if(typeof od.boundMove==='boolean')boundMove=od.boundMove;
+  normalizeState();
+  migratedInfo={matched,ver:old.ver};
+  saveNow(); // 立刻存入当前版本键，之后重开走新状态、不重复迁移
+  return true;
+}
+function restoreSaved(){
+  try{const raw=localStorage.getItem(storeKey());
+    if(raw){const d=JSON.parse(raw);
+      if(d&&d.state&&Array.isArray(d.state.assets)){
+        if(!isUntouchedDefault(d)){applySaved(d);return true}
+        const old=findOldSaved(); // 新状态只是默认快照，旧版手动分类优先恢复
+        if(old)return migrateOldSaved(old);
+        applySaved(d);return true}}
+    const old=findOldSaved();
+    if(old)return migrateOldSaved(old);
+    return false}catch(e){return false}
+}
+function catOf(a){return mode==="bucket"?a.bucket:mode==="material"?(a.linked_to||((a.platform||"未知来源")+" · "+(a.bucket||"待人工确认"))):(((a.tags||{})[mode]||[])[0]||"未打标签")}
+function setCat(a,name){
+  if(mode==="material"){
+    const parts=name.split(" · ");if(parts.length>1)ensureMaterialBucket(parts[0],parts.slice(1).join(" · "));
+    a.bucket=parts.length>1?parts.slice(1).join(" · "):name;
+  } // 多资产分区里链接到统一分类
+  else if(mode==="bucket")a.bucket=name;
+  else{a.tags=a.tags||{financial:[],region:[],custom:[]};a.tags[mode]=name==="未打标签"?[]:[name];
+    if(name!=="未打标签"){state.tag_registry[mode]=state.tag_registry[mode]||[];
+      if(!state.tag_registry[mode].includes(name))state.tag_registry[mode].push(name)}}
+}
+function linkAssetTo(x,gname){ // 多资产分区跨账单链接要记 linked_to，同账单清掉
+  if(mode==="material"&&gname.split(" · ")[0]!==(x.platform||"未知来源"))x.linked_to=gname;else x.linked_to=null;
+  setCat(x,gname);placeUnder(x,gname)}
+function disconnectAsset(x){
+  x.linked_to=null;
+  if(mode==="material"){x.bucket="待人工确认"}
+  else{const t=mode==="bucket"?"待人工确认":"未打标签";setCat(x,t)}} // 断开只改归类，位置不动，避免批量堆成长列
+function visAssets(){const h=new Set(state.hidden_platforms||[]);
+  return state.assets.filter(a=>!h.has(a.platform||"未知来源"))}
+function categories(){
+  const m=new Map();
+  (mode==="bucket"?state.bucket_registry:mode==="material"?
+    [...new Set(visAssets().map(a=>a.platform||"未知来源"))].flatMap(pl=>
+      (state.material_bucket_registry?.[pl]||[]).map(b=>pl+" · "+b))
+    :[...(state.tag_registry[mode]||[]),"未打标签"]).forEach(n=>m.set(n,{name:n,list:[],sum:0}));
+  visAssets().forEach(a=>{const c=catOf(a);if(!m.has(c))m.set(c,{name:c,list:[],sum:0});
+    const g=m.get(c);g.list.push(a);g.sum+=a.market_value_cents||0});
+  return [...m.values()].sort((a,b)=>b.sum-a.sum);
+}
+// 画布分类 ↔ 右侧统一分类汇总同步选中（2026-12-22 用户要求）
+function bucketOfCat(name){ // 画布分类名 → 统一分类名；标签维度不对应统一分类
+  if(mode==="bucket")return name;
+  if(mode==="material"){const parts=name.split(" · ");return parts.length>1?parts.slice(1).join(" · "):name}
+  return null}
+function unifiedHighlighted(){ // 右侧应高亮的行：画布选中分类对应行 + 右侧单击选中行
+  const set=new Set();
+  selCats.forEach(n=>{const b=bucketOfCat(n);if(b)set.add(b)});
+  if(selCat){const b=bucketOfCat(selCat);if(b)set.add(b)}
+  if(selUnified)set.add(selUnified);
+  return set}
+function applyUnifiedHighlight(scroll){
+  const hi=unifiedHighlighted();let first=null;
+  document.querySelectorAll("[data-unified]").forEach(el=>{
+    const on=hi.has(el.dataset.unified);
+    el.style.background=on?"#e7e4ff":"";el.style.outline=on?"2px solid #6c5ce7":"";
+    if(on&&!first)first=el});
+  if(scroll&&first)first.scrollIntoView({block:"nearest"})}
+function snapshot(){history.push(JSON.stringify({state,pos,collapsed:[...collapsed]}));if(history.length>60)history.shift();future=[]}
+function restore(json){const d=JSON.parse(json);state=d.state;pos=d.pos;collapsed=new Set(d.collapsed);selAssets.clear();selCats.clear();selRoots.clear();selCat=null;selRoot=null;selLink=null;selUnified=null;selUnifiedCats.clear();render()}
+function undo(){if(!history.length)return;future.push(JSON.stringify({state,pos,collapsed:[...collapsed]}));restore(history.pop())}
+function redo(){if(!future.length)return;history.push(JSON.stringify({state,pos,collapsed:[...collapsed]}));restore(future.pop())}
+// 资产卡高度随名称/meta行数变化（多资产分区meta含平台更长），两种视图共用同一估高+10px间距，避免贴死或过疏
+function assetH(a){
+  const w=t=>[...String(t||"")].reduce((n,c)=>n+(c.charCodeAt(0)>255?1:.55),0);
+  const nl=Math.max(1,Math.ceil(w(a.name)*14.7/231));
+  const meta=(a.platform||"未知平台")+(a.stale?" · 本次未出现":"")+(a.code||"无代码")+" · "+catOf(a)+(a.note?" · "+a.note:"");
+  const ml=Math.max(1,Math.ceil((w(meta)*12+16)/231));
+  return 84+(nl-1)*19+(ml-1)*17;
+}
+const ASSET_GAP=10;
+function layout(force){
+  const cats=categories();
+  if(mode==="material"){
+    // 每份材料一块，上下堆叠：后导入的在上，先导入的在下
+    const plats=[...new Set(visAssets().map(a=>a.platform||"未知来源"))].reverse();
+    const cols=Math.max(1,Math.ceil(Math.sqrt(plats.length)));
+    const blockW=Math.max(1,...plats.map(pl=>cats.filter(g=>g.name.startsWith(pl+" · ")).length))*330+40;
+    plats.forEach((pl,pi)=>{
+      const blockX=40+(pi%cols)*blockW;
+      const row=Math.floor(pi/cols);
+      const blockY=210+plats.slice(0,row*cols).reduce((sum,rp,idx)=>{
+        if(idx%cols===0){const rr=plats.slice(idx,Math.min(idx+cols,row*cols));
+          return sum+Math.max(760,...rr.map(q=>390+Math.max(1,...cats.filter(g=>g.name.startsWith(q+" · ")).map(g=>g.list.length))*118));}
+        return sum;
+      },0);
+      const pc=cats.filter(g=>g.name.startsWith(pl+" · "));
+      const maxList=Math.max(1,...pc.map(g=>g.list.length));
+      pc.forEach((g,ci)=>{
+        const ck=catKey(g.name);
+        if(force||!pos[ck])pos[ck]={x:blockX+ci*330,y:blockY};
+        let ay=pos[ck].y+190;
+        g.list.slice().sort((a,b)=>b.market_value_cents-a.market_value_cents).forEach(a=>{
+          const ak=assetKey(a);
+          if(force)pos[ak]={x:pos[ck].x-11,y:ay};
+          ay+=assetH(a)+ASSET_GAP;
+        });
+      });
+      const rk=mode+":matroot:"+pl;
+      if(force||!pos[rk])pos[rk]={x:blockX+Math.max(0,pc.length*330/2-140),y:blockY-170};
+    });
+    if(force||!pos[rootKey()])pos[rootKey()]={x:40,y:36};
+    if(!force){recompactSparseColumns(cats);placeMissingAssets()}
+    return;
+  }
+  if(force||!pos[rootKey()])pos[rootKey()]={x:Math.max(40,cats.length*330/2-140),y:36};
+  cats.forEach((g,ci)=>{
+    const ck=catKey(g.name);
+    if(force||!pos[ck]){
+      let x=40+ci*330;
+      if(!force){const xs=cats.map(c=>pos[catKey(c.name)]).filter(Boolean).map(q=>q.x);
+        if(xs.length)x=Math.max(...xs)+330}
+      pos[ck]={x,y:210};
+    }
+    let ay=400;
+    g.list.slice().sort((a,b)=>b.market_value_cents-a.market_value_cents).forEach(a=>{
+      const ak=assetKey(a);
+      if(force)pos[ak]={x:pos[ck].x-11,y:ay};
+      ay+=assetH(a)+ASSET_GAP;
+    });
+  });
+  if(!force){recompactSparseColumns(cats);placeMissingAssets()}
+}
+// 新增资产从所属分类下方寻找空位，避免覆盖用户手动移动的节点。
+// 旧版首次补位把整列资产排得过疏并已保存；仅当整列仍是自动排布形态（x与分类对齐、间隙普遍>35）时紧凑重排，手动位置不碰
+function recompactSparseColumns(cats){
+  cats.forEach(g=>{
+    const cp=pos[catKey(g.name)];if(!cp||collapsed.has(catKey(g.name)))return;
+    const items=g.list.filter(a=>pos[assetKey(a)]).map(a=>({a,p:pos[assetKey(a)]})).sort((u,v)=>u.p.y-v.p.y);
+    if(items.length<3)return;
+    if(!items.every(({p})=>Math.abs(p.x-(cp.x-11))<=1))return;
+    const gaps=items.slice(1).map(({p},i)=>p.y-(items[i].p.y+assetH(items[i].a)));
+    const sorted=[...gaps].sort((a,b)=>a-b),med=sorted[Math.floor(sorted.length/2)];
+    if(med<=35)return;
+    let y=items[0].p.y;
+    items.forEach(({a,p})=>{p.y=y;y+=assetH(a)+ASSET_GAP});
+  });
+}
+function placeMissingAssets(){
+  const byIdentity=new Map(state.assets.map(a=>[identity(a),a]));
+  const occupied=()=>Object.entries(pos).filter(([k])=>k.startsWith(mode+":")).map(([k,p])=>{
+    const kind=k.includes(":asset:")?"asset":k.includes(":cat:")?"cat":k.includes("root")?"root":"other";
+    // 占位高度必须用资产卡实际估高：固定112比真实卡高(~85-102)大，碰撞判定会把下一张顶下去一整行，首次切换视图间距偏疏
+    const occ=kind==="asset"?byIdentity.get(k.slice((mode+":asset:").length)):null;
+    return{x:p.x,y:p.y,w:kind==="asset"?278:kind==="cat"?250:300,h:kind==="asset"?(occ?assetH(occ):84):kind==="cat"?96:120};
+  });
+  for(const a of visAssets()){
+    const ak=assetKey(a);if(pos[ak])continue;
+    const cp=pos[catKey(catOf(a))];if(!cp)continue;
+    const peers=visAssets().filter(x=>x!==a&&catOf(x)===catOf(a)&&pos[assetKey(x)]);
+    let y=Math.max(cp.y+190,peers.length?Math.max(...peers.map(x=>pos[assetKey(x)].y+assetH(x)+ASSET_GAP)):cp.y+190),x=cp.x-11,loops=0;
+    while(occupied().some(q=>x<q.x+q.w+6&&x+278>q.x-6&&y<q.y+q.h+6&&y+assetH(a)>q.y-6)&&loops++<500)y+=assetH(a)+ASSET_GAP;
+    pos[ak]={x,y};
+  }
+}
+// 只把刚改归类的资产挪到新分类下方末尾，其他框的自由位置一律不动
+function placeUnder(a,catName){
+  layout(false);
+  const ck=catKey(catName),cp=pos[ck];if(!cp)return;
+  const others=state.assets.filter(x=>x!==a&&catOf(x)===catName&&pos[assetKey(x)]);
+  const y=Math.max(cp.y+190,others.length?Math.max(...others.map(x=>pos[assetKey(x)].y+assetH(x)+ASSET_GAP)):0);
+  pos[assetKey(a)]={x:cp.x-11,y};
+}
+function render(){
+  layout(false);
+
+  const platsAll=[...new Set(state.assets.map(a=>a.platform||"未知来源"))];
+  $("billBar").innerHTML=platsAll.length>1?platsAll.map(pl=>{
+    const off=(state.hidden_platforms||[]).includes(pl);
+    return `<button data-bill="${esc(pl)}" style="border:1px solid ${off?"#d8dbe8":"#6c5ce7"};background:${off?"#fff":"#6c5ce7"};color:${off?"#8a8fa3":"#fff"};border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer">${off?"○":'<span style="display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;background:#fff;vertical-align:-2px"><span style="width:7px;height:7px;border-radius:50%;background:#3b82f6"></span></span>'} ${esc(pl)}</button>`}).join(""):"";
+  document.querySelectorAll("[data-bill]").forEach(b=>b.onclick=()=>{
+    state.hidden_platforms=state.hidden_platforms||[];
+    const pl=b.dataset.bill,i=state.hidden_platforms.indexOf(pl);
+    const showing=i>=0;
+    if(showing)state.hidden_platforms.splice(i,1);else state.hidden_platforms.push(pl);
+    const visCount=[...new Set(state.assets.map(a=>a.platform||"未知来源"))].filter(x=>!state.hidden_platforms.includes(x)).length;
+    if(visCount>1)mode="material";
+    layout(false);render()});
+  const files=(state.sources||[]).map(x=>x.file_name).filter(Boolean);
+  $("fileName").textContent=files.join("、");$("fileName").title=files.join("、");
+  $("totalAmt").textContent=money(total());
+  const shownSources=(state.sources||[]).filter(x=>!(state.hidden_platforms||[]).includes(normPlatform(x.platform)));
+  const stated=shownSources.map(x=>x.stated_total_cents).filter(Number.isInteger);
+  $("rec").textContent=stated.length?(Math.abs(total()-stated.reduce((a,b)=>a+b,0))<=1?"与资产证明总金额已对平":"与资产证明总金额未对平"):"未记录资产证明总金额";
+document.querySelectorAll("#seg button").forEach(b=>b.classList.toggle("on",b.dataset.mode===mode));
+  $("undoBtn").disabled=!history.length;$("redoBtn").disabled=!future.length;$("bindBtn").textContent="捆绑移动："+(boundMove?"开":"关");
+  $("world").style.transform=`translate(${panX}px,${panY}px) scale(${scale})`;
+  const cats=categories(),t=total()||1,rp=pos[rootKey()]||{x:40,y:36};
+  let html="",paths="";
+  if(mode==="material"){
+    [...new Set(visAssets().map(a=>a.platform||"未知来源"))].forEach(pl=>{
+      const list=visAssets().filter(a=>(a.platform||"未知来源")===pl);
+      const sum=list.reduce((x,a)=>x+(a.market_value_cents||0),0);
+      const mp=pos[mode+":matroot:"+pl]||{x:40,y:36};
+      html+=`<div class="node root ${selRoot===pl||selRoots.has(pl)?"sel":""}" data-matroot="${esc(pl)}" style="left:${mp.x}px;top:${mp.y}px">
+        <div class="nm">${esc(pl)}资产证明</div><div class="amt" style="font-size:20px">${money(sum)}</div>
+        <div class="mt">${list.length} 项资产</div></div>`;
+    });
+  }else{
+    html=`<div class="node root" data-root="1" style="left:${rp.x}px;top:${rp.y}px">
+    <div class="nm">当前持有总金额</div><div class="amt" style="font-size:20px">${money(total())}</div>
+    <div class="mt">${state.assets.length} 项资产 · ${modeLabel()}</div></div>`;
+  }
+  cats.forEach(g=>{
+    const ck=catKey(g.name),p=pos[ck],fold=collapsed.has(ck);
+    const linkedDst=null;
+    const srcP=mode==="material"?(pos[mode+":matroot:"+g.name.split(" · ")[0]]||rp):rp;
+    paths+=`<path class="rootlink" ${linkedDst?'style="stroke:#8fe3ae;stroke-width:2.5"':""} d="M ${srcP.x+140} ${srcP.y+96} C ${srcP.x+140} ${srcP.y+150}, ${p.x+120} ${p.y-40}, ${p.x+120} ${p.y}"/>`;
+    html+=`<div class="node cat ${selCat===g.name||selCats.has(g.name)||selUnifiedCats.has(g.name)?"sel":""}" data-cat="${esc(g.name)}" style="left:${p.x}px;top:${p.y}px${g.list.length?"":";opacity:.45;filter:grayscale(1)"}">
+      <button class="fold" data-fold="${esc(g.name)}" title="${fold?"展开":"折叠"}">${fold?"+":"−"}</button>
+      <div class="nm" data-catname="${esc(g.name)}">${mode==="material"?`<span style="font-size:11px;color:#8a8fa3">${esc(g.name.split(" · ")[0])}</span> ${esc(g.name.split(" · ").slice(1).join(" · "))}`:esc(g.name)}</div>
+      <div class="mt">${g.list.length} 项资产${fold?"（已折叠）":""}</div>
+      <div class="amt">${money(g.sum)} <span class="pct">${(g.sum/t*100).toFixed(1)}%</span></div></div>`;
+    if(!fold)g.list.forEach(a=>{
+      const ap=pos[assetKey(a)];
+      const x1=p.x+120,y1=p.y+96,x2=ap.x+150,y2=ap.y,my=(y1+y2)/2;
+      paths+=`<path class="link ${selLink===a.id?"sel":""}" data-link="${esc(a.id)}" d="M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}"/>`;
+    });
+  });
+  (state.link_stats||[]).forEach(ls=>{if(!ls.mode)ls.mode=(ls.cats||[]).some(c=>c.includes(" · "))?"material":mode;if(ls.mode!==mode)return;
+    const cats=categories().filter(g=>ls.cats.includes(g.name));
+    const la=lsAssets(ls),sum=la.reduce((x,a)=>x+(a.market_value_cents||0),0),cnt=la.length;
+    cats.forEach(g=>{const gp=pos[catKey(g.name)];if(!gp)return;
+      paths+=`<path data-lslink="${ls.id}" data-lscat="${esc(g.name)}" d="M ${ls.x+160} ${ls.y+56} C ${ls.x+120} ${(ls.y+gp.y)/2}, ${gp.x+120} ${(ls.y+gp.y)/2}, ${gp.x+120} ${gp.y+48}" fill="none" stroke="#f5a623" stroke-width="2.5" stroke-dasharray="8 6" style="pointer-events:stroke;cursor:pointer"/><path data-lslink="${ls.id}" data-lscat="${esc(g.name)}" d="M ${ls.x+160} ${ls.y+56} C ${ls.x+120} ${(ls.y+gp.y)/2}, ${gp.x+120} ${(ls.y+gp.y)/2}, ${gp.x+120} ${gp.y+48}" fill="none" stroke="transparent" stroke-width="18" style="pointer-events:stroke;cursor:pointer"/>`});
+    (ls.roots||[]).forEach(pl=>{const mp=pos[mode+":matroot:"+pl];if(!mp)return;
+      paths+=`<path data-lslink="${ls.id}" data-lsroot="${esc(pl)}" d="M ${ls.x+160} ${ls.y+56} C ${ls.x+120} ${(ls.y+mp.y)/2}, ${mp.x+140} ${(ls.y+mp.y)/2}, ${mp.x+140} ${mp.y+48}" fill="none" stroke="#f5a623" stroke-width="3" stroke-dasharray="8 6" style="pointer-events:stroke;cursor:pointer"/><path data-lslink="${ls.id}" data-lsroot="${esc(pl)}" d="M ${ls.x+160} ${ls.y+56} C ${ls.x+120} ${(ls.y+mp.y)/2}, ${mp.x+140} ${(ls.y+mp.y)/2}, ${mp.x+140} ${mp.y+48}" fill="none" stroke="transparent" stroke-width="18" style="pointer-events:stroke;cursor:pointer"/>`});
+    html+=`<div class="node cat" data-linkstat="${ls.id}" style="left:${ls.x}px;top:${ls.y}px;width:360px;box-sizing:border-box;padding:20px 24px;background:#fff;border:2px solid #2b2b3d;border-radius:20px;box-shadow:8px 8px 0 rgba(245,166,35,.55),0 30px 48px rgba(200,120,40,.32);z-index:6">
+      <svg style="position:absolute;right:0;top:0;left:auto;width:150px;height:112px;pointer-events:none" width="150" height="112"><path d="M0 27 Q25 2 50 27 T100 27 T150 27" fill="none" stroke="#f5a623" stroke-width="7" stroke-linecap="round"/><circle cx="116" cy="72" r="22" fill="#ffd23f"/><circle cx="78" cy="90" r="9" fill="#ff6b6b"/></svg>
+      <div class="nm" style="font-size:19px;font-weight:900;position:relative" data-lsname="${ls.id}">${esc(ls.name||"链接统计")}</div><div class="mt" style="position:relative;max-width:62%">${[...cats.map(g=>g.name),...(ls.roots||[]).map(pl=>pl+"资产证明")].map(esc).join(" + ")||"点我再点分类添加"} · ${cnt} 项</div>
+      <div class="amt" style="position:relative;font-size:26px;font-weight:900;color:#e8890c">${money(sum)}</div><div class="port r" data-linkport="${ls.id}" title="拖线到分类或资产证明"></div></div>`;
+  });
+  visAssets().forEach(a=>{
+    if(collapsed.has(catKey(catOf(a))))return;
+    const p=pos[assetKey(a)];if(!p)return;
+    html+=`<div class="node asset ${selAssets.has(a.id)?"sel":""} ${hitId===a.id?"hit":""}" data-asset="${esc(a.id)}" style="left:${p.x}px;top:${p.y}px">
+      <div class="port l" data-port="${esc(a.id)}"></div>
+      <div class="nm">${esc(a.name)}</div>
+      <div class="mt"><span class="badge ${a.stale?"stale":""}">${esc(a.platform||"未知平台")}${a.stale?" · 本次未出现":""}</span>${esc(a.code||"无代码")} · ${esc(catOf(a))}${a.note?" · "+esc(a.note):""}</div>
+      <div class="amt">${money(a.market_value_cents)}</div></div>`;
+  });
+  $("svg").innerHTML=paths;$("nodes").innerHTML=html;
+  const uni=$("unified");
+  {
+    uni.style.display="block";
+    const sums={};visAssets().forEach(a=>{
+      let b=a.bucket||"待人工确认";
+      sums[b]=(sums[b]||0)+(a.market_value_cents||0)});
+    uni.innerHTML="<h3>统一分类汇总</h3>"+[...state.bucket_registry.filter(b=>b!=="待人工确认"&&b!=="A股科技"&&b!=="A股"),...["A股科技","A股"].filter(b=>state.bucket_registry.includes(b))].map(b=>
+      `<div class="u" data-unified="${esc(b)}"><span>${esc(b)}</span><b>${money(sums[b]||0)}</b></div>`+
+      (expandedUnified===b?visAssets().filter(a=>(a.bucket||"待人工确认")===b)
+        .sort((x,y)=>(y.market_value_cents||0)-(x.market_value_cents||0))
+        .map(a=>`<div class="u" style="font-size:12px;color:#6b7086;padding-left:18px"><span>${esc(a.name)}<br><small>${esc(a.platform||"")} ${esc(a.code||"")}</small></span><b>${money(a.market_value_cents)}</b></div>`).join(""):"")).join("")+
+      `<div class="u" data-unified="待人工确认"><span>未汇总</span><b>${money(sums["待人工确认"]||0)}</b></div>
+       <button class="addBig" id="addBig">＋ 新增</button><div id="addRegBox"></div>`;
+    $("addBig").onclick=()=>{
+      if($("addRegBox").innerHTML){$("addRegBox").innerHTML="";return} // 再点一次收起
+      $("addRegBox").innerHTML=`<div class="addChoice">
+        <button data-addreg="bucket">资产分类</button>
+        <button data-addreg="financial">金融标签</button>
+        <button data-addreg="region">地域标签</button></div>`;
+      uni.querySelectorAll("[data-addreg]").forEach(btn=>btn.onclick=()=>{
+        const kind=btn.dataset.addreg,label={bucket:"资产分类",financial:"金融标签",region:"地域标签"}[kind];
+        $("addRegBox").innerHTML=`<div class="addChoice"><input id="addRegInput" placeholder="新${label}名称，回车确认，Esc取消"></div>`;
+        const inp=$("addRegInput");inp.focus();
+        inp.onkeydown=e=>{e.stopPropagation();
+          if(e.key==="Escape"){$("addRegBox").innerHTML="";return}
+          if(e.key!=="Enter")return;const n=inp.value.trim();if(!n)return;
+          const exists=kind==="bucket"?state.bucket_registry.includes(n):(state.tag_registry[kind]||[]).includes(n);
+          if(exists){toast(label+"「"+n+"」已存在，不用重复新增");return}
+          snapshot();
+          if(kind==="bucket"){
+            state.bucket_registry.push(n);
+            [...new Set(state.assets.map(a=>a.platform||"未知来源"))].forEach(pl=>ensureMaterialBucket(pl,n));
+          }
+          else{state.tag_registry[kind]=state.tag_registry[kind]||[];state.tag_registry[kind].push(n)}
+          layout(false);render();
+          toast(kind==="bucket"?"已新增资产分类「"+n+"」，每份账单都出现，拖资产到它上面归类，保存分类结构会包含它"
+            :"已新增"+label+"「"+n+"」，切到「"+label+"」维度后拖资产到它上面打标签，保存分类结构会包含它")};
+      });
+    };
+  }
+  const lp=$("linkPanel"),lss=(state.link_stats||[]).filter(x=>!x.mode||x.mode===mode);
+  lp.style.display="block";
+  lp.innerHTML="<h3>链接统计汇总</h3>"+(lss.map(ls=>{
+    const cs=categories().filter(g=>ls.cats.includes(g.name));
+    const la=lsAssets(ls),sum=la.reduce((x,a)=>x+(a.market_value_cents||0),0),cnt=la.length;
+    return `<div data-lspanel="${ls.id}" style="border-radius:10px;padding:8px 10px;margin-bottom:2px;cursor:pointer;${activeLinkStat===ls.id?"background:#fff3d6;outline:2px solid #f5a623":""}">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <span style="font-size:13px;color:#3c4055">${esc(ls.name||"链接统计")}</span>
+        <b style="font-size:13px;color:#22242c;font-variant-numeric:tabular-nums;white-space:nowrap">${money(sum)}</b></div>
+      <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px">${(cs.length||(ls.roots||[]).length)?[...cs.map(g=>g.name),...(ls.roots||[]).map(pl=>pl+"资产证明（全部资产）")].map(n=>
+        `<span style="background:#f7f8fc;color:#6b7086;border:1px solid #e6e8f2;border-radius:999px;padding:2px 9px;font-size:11px">${esc(n)}</span>`).join("")
+        :'<span style="color:#b89a63;font-size:12px">未链接分类</span>'}</div>
+      <div style="margin-top:8px;font-size:11px;color:#8a8fa3">来自 ${[...new Set(la.map(a=>a.platform||"未知来源"))].join("、")||"—"} · ${cnt} 项资产</div>
+    </div>`+
+      (expandedLs===ls.id?[...la].sort((x,y)=>(y.market_value_cents||0)-(x.market_value_cents||0))
+        .map(a=>`<div class="u" style="font-size:12px;color:#8a6a30;padding-left:18px"><span>${esc(a.name)}<br><small>${esc(a.platform||"")} ${esc(a.code||"")} · 分类：${esc(a.bucket||"待人工确认")}</small></span><b>${money(a.market_value_cents)}</b></div>`).join(""):"")}).join("")
+    ||'<div class="u"><span>暂无，点下方新增</span></div>')
+    +'<button class="addBigOrange" id="addLinkStat">＋ 新增</button>';
+  $("addLinkStat").onclick=()=>{snapshot();state.link_stats=state.link_stats||[];
+    const w=toWorld({clientX:innerWidth/2,clientY:innerHeight/2});
+    const off=((state.link_stats||[]).filter(x=>x.mode===mode).length%5)*36; // 多个新增错开，不叠在一起
+    const ls={id:"ls"+Date.now(),mode,x:w.x-160+off,y:w.y-56+off,cats:[],name:newLinkStatName()};
+    state.link_stats.push(ls);activeLinkStat=ls.id;render();toast("链接统计已新建，拖线或点分类添加")};
+  lp.querySelectorAll("[data-lspanel]").forEach(el=>{
+    el.onclick=()=>{const now=Date.now(),k="l:"+el.dataset.lspanel;
+      if(lastPanelClick.k===k&&now-lastPanelClick.time<450){lastPanelClick={k:null,time:0};
+        expandedLs=expandedLs===el.dataset.lspanel?null:el.dataset.lspanel;
+        activeLinkStat=el.dataset.lspanel} // 双击只展开明细，页面不移动
+      else lastPanelClick={k,time:now};
+      activeLinkStat=el.dataset.lspanel;render()}});
+  uni.querySelectorAll("[data-unified]").forEach(el=>{
+    el.style.cursor="pointer";
+    if(unifiedHighlighted().has(el.dataset.unified)){el.style.background="#e7e4ff";el.style.outline="2px solid #6c5ce7"}
+    el.onclick=()=>{const now=Date.now(),k="u:"+el.dataset.unified;
+      if(lastPanelClick.k===k&&now-lastPanelClick.time<450){lastPanelClick={k:null,time:0};
+        expandedUnified=expandedUnified===el.dataset.unified?null:el.dataset.unified;
+        selUnified=el.dataset.unified} // 双击只展开明细，页面不移动
+      else lastPanelClick={k,time:now};
+      selUnified=el.dataset.unified;
+      // 反向同步：画布对应分类框选中描边（只选中不跳转，定位仍走右键菜单）
+      selCats.clear();selCat=null;selAssets.clear();selRoots.clear();selRoot=null;
+      selUnifiedCats=new Set(categories().filter(g=>bucketOfCat(g.name)===selUnified).map(g=>g.name));
+      render()};
+    el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();
+      const name=el.dataset.unified;
+      selUnified=name;
+      selUnifiedCats=new Set(categories().filter(g=>bucketOfCat(g.name)===name).map(g=>g.name));
+      render();
+      if(name==="待人工确认"){showMenu(e.clientX,e.clientY,[["定位到画布",()=>locateBucket(name)]]);return}
+      const el2=uni.querySelector(`[data-unified="${CSS.escape(name)}"]`);
+      showMenu(e.clientX,e.clientY,[
+        ["定位到画布",()=>locateBucket(name)],
+        ["重命名",()=>{
+          const span=el2&&el2.querySelector("span");if(!span)return;
+          span.innerHTML=`<input class="edit" value="${esc(name)}" style="width:130px">`;
+          const inp=span.querySelector("input");inp.focus();inp.select();
+          let done=false;
+          const commit=()=>{if(done)return;done=true;const v=inp.value.trim();
+            if(!v){toast("名称不能为空，已保留原名");render();return}
+            if(v===name){render();return}
+            if(state.bucket_registry.includes(v)){toast("已有同名分类「"+v+"」，已保留原名，不会自动合并");render();return}
+            renameBucket(name,v);toast("已重命名为「"+v+"」")};
+          inp.onblur=commit;
+          inp.onpointerdown=ev=>ev.stopPropagation();
+          inp.onclick=ev=>ev.stopPropagation();
+          inp.onkeydown=ev=>{ev.stopPropagation();if(ev.key==="Enter")commit();
+            if(ev.key==="Escape"){inp.value=name;commit()}};}],
+        "sep",
+        ["删除",()=>confirmDeleteBucket(e.clientX,e.clientY,name)],
+      ])};});
+  drawMinimap();
+  bind();persist();
+}
+function drawMinimap(){
+  const cv=$("minimap");if(!cv)return;const ctx=cv.getContext("2d");
+  const zs=$("zoomSlider");if(zs&&document.activeElement!==zs)zs.value=Math.round(scale*100);
+  const pts=Object.entries(pos).filter(([k])=>k.startsWith(mode+":")).map(([k,v])=>({k,...v}));
+  (state.link_stats||[]).filter(ls=>!ls.mode||ls.mode===mode).forEach(ls=>pts.push({k:"ls",x:ls.x,y:ls.y}));
+  if(!pts.length)return;
+  const minX=Math.min(...pts.map(q=>q.x)),minY=Math.min(...pts.map(q=>q.y));
+  const maxX=Math.max(...pts.map(q=>q.x+300)),maxY=Math.max(...pts.map(q=>q.y+110));
+  const sc=Math.min(204/(maxX-minX),124/(maxY-minY));
+  const ox=(220-(maxX-minX)*sc)/2,oy=(140-(maxY-minY)*sc)/2;
+  cv._mm={minX,minY,sc,ox,oy};
+  ctx.clearRect(0,0,220,140);
+  pts.forEach(q=>{ctx.fillStyle=q.k==="ls"?"#f5a623":q.k.includes(":cat:")?"#6c5ce7":q.k.includes("root")?"#22242c":"#aab2cc";
+    ctx.fillRect(ox+(q.x-minX)*sc,oy+(q.y-minY)*sc,Math.max(3,240*sc),Math.max(3,80*sc))});
+  const r=$("wrap").getBoundingClientRect();
+  ctx.strokeStyle="#6c5ce7";ctx.lineWidth=2;
+  const vx=ox+(-panX/scale-minX)*sc,vy=oy+(-panY/scale-minY)*sc;
+  ctx.strokeRect(vx,vy,r.width/scale*sc,r.height/scale*sc);
+}
+function lsAssets(ls){
+  const ids=new Set(),out=[];
+  categories().filter(g=>ls.cats.includes(g.name)).forEach(g=>g.list.forEach(a=>{if(!ids.has(a.id)){ids.add(a.id);out.push(a)}}));
+  (ls.roots||[]).forEach(pl=>visAssets().filter(a=>(a.platform||"未知来源")===pl).forEach(a=>{if(!ids.has(a.id)){ids.add(a.id);out.push(a)}}));
+  return out}
+function newLinkStatName(){const used=new Set((state.link_stats||[]).map(x=>x.name));
+  let n="链接统计",i=2;while(used.has(n))n="链接统计"+(i++);return n}
+function centerOn(wx,wy){const r=$("wrap").getBoundingClientRect();
+  const left=264,right=mode==="material"?264:16; // 避开左右面板，在可见区居中
+  panX=(left+(r.width-right))/2-wx*scale;panY=r.height/2-wy*scale;render()}
+function locateBucket(name){ // 定位到画布：平滑移动+缩放到看清分类及其资产，居中显示
+  const g=categories().find(x=>x.name===name||x.name.endsWith(" · "+name));
+  if(!g){toast("画布上没有「"+name+"」分类框");return}
+  const cp=pos[catKey(g.name)];if(!cp)return;
+  let minX=cp.x,minY=cp.y,maxX=cp.x+240,maxY=cp.y+100;
+  g.list.forEach(a=>{const q=pos[assetKey(a)];if(q){minX=Math.min(minX,q.x);minY=Math.min(minY,q.y);maxX=Math.max(maxX,q.x+240);maxY=Math.max(maxY,q.y+assetH(a))}});
+  const r=$("wrap").getBoundingClientRect();
+  const left=264,right=mode==="material"?264:16;
+  const vw=r.width-left-right,vh=r.height-40;
+  const ts=Math.min(1,Math.max(.3,Math.min(vw/(maxX-minX+80),vh/(maxY-minY+80))));
+  const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+  const tpx=(left+(r.width-right))/2-cx*ts,tpy=r.height/2-cy*ts;
+  selCat=g.name;selCats=new Set([g.name]);selAssets.clear();selRoot=null;selRoots.clear();
+  const s0=scale,x0=panX,y0=panY,t0=performance.now();
+  const step=t=>{const k=Math.min(1,(t-t0)/450),e=1-Math.pow(1-k,3);
+    scale=s0+(ts-s0)*e;panX=x0+(tpx-x0)*e;panY=y0+(tpy-y0)*e;render();
+    if(k<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step)}
+function toWorld(e){const r=$("wrap").getBoundingClientRect();return{x:(e.clientX-r.left-panX)/scale,y:(e.clientY-r.top-panY)/scale}}
+function catAt(w){ // 命中区=分类框+其下整列资产区：拖到分类列里松手就归该分类（2026-12-22 用户反馈只认框头太难拖）
+  const cands=[];
+  for(const g of categories()){const p=pos[catKey(g.name)];if(!p)continue;
+    if(w.x<p.x-24||w.x>p.x+264)continue;
+    let bottom=p.y+190;
+    if(!collapsed.has(catKey(g.name)))for(const a of g.list){const ap=pos[assetKey(a)];
+      if(ap)bottom=Math.max(bottom,ap.y+assetH(a)+60)}
+    if(w.y>=p.y-16&&w.y<=bottom)cands.push({g,p,header:w.y<=p.y+116})}
+  if(!cands.length)return null;
+  cands.sort((u,v)=>(v.header-u.header)||(v.p.y-u.p.y)); // 先认框头，再认离指针最近的分类列
+  return cands[0].g}
+function refreshLinks(){
+  const cats=categories(),rp=pos[rootKey()];let paths="";
+  cats.forEach(g=>{
+    const p=pos[catKey(g.name)];
+    const linkedDst=null;
+    const srcP=mode==="material"?(pos[mode+":matroot:"+g.name.split(" · ")[0]]||rp):rp;
+    paths+=`<path class="rootlink" ${linkedDst?'style="stroke:#8fe3ae;stroke-width:2.5"':""} d="M ${srcP.x+140} ${srcP.y+96} C ${srcP.x+140} ${srcP.y+150}, ${p.x+120} ${p.y-40}, ${p.x+120} ${p.y}"/>`;
+    if(!collapsed.has(catKey(g.name)))g.list.forEach(a=>{
+      const ap=pos[assetKey(a)];if(!ap)return;
+      const x1=p.x+120,y1=p.y+96,x2=ap.x+150,y2=ap.y,my=(y1+y2)/2;
+      paths+=`<path class="link ${selLink===a.id?"sel":""}" data-link="${esc(a.id)}" d="M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}"/>`;
+    });
+  });
+  (state.link_stats||[]).forEach(ls=>{if(ls.mode&&ls.mode!==mode)return;
+    (ls.cats||[]).forEach(name=>{const gp=pos[catKey(name)];if(!gp)return;
+      paths+=`<path d="M ${ls.x+160} ${ls.y+56} C ${ls.x+120} ${(ls.y+gp.y)/2}, ${gp.x+120} ${(ls.y+gp.y)/2}, ${gp.x+120} ${gp.y+48}" fill="none" stroke="#f5a623" stroke-width="2.5" stroke-dasharray="8 6"/>`})});
+  $("svg").innerHTML=paths;
+  document.querySelectorAll("path.link").forEach(el=>el.onclick=e=>{e.stopPropagation();selLink=el.dataset.link;render()});
+}
+// 分类链接后把「目标 → 链接分类 → 合计」整排平移到可见区，避开右侧统一汇总面板，不用用户自己拖
+function revealLinked(dst){
+  const dp=pos[catKey(dst)];if(!dp)return;
+  const wrap=$("wrap"),panelW=mode==="material"?258:16;
+  const left=dp.x*scale+panX,right=(dp.x+840)*scale+panX,top=dp.y*scale+panY;
+  if(right>wrap.clientWidth-panelW)panX-=right-(wrap.clientWidth-panelW);
+  if(dp.x*scale+panX<16)panX=16-dp.x*scale;
+  if(top<16)panY=16-dp.y*scale;
+  if(top>wrap.clientHeight-140)panY=wrap.clientHeight-140-dp.y*scale;
+}
+function bind(){
+  document.querySelectorAll("[data-fold]").forEach(b=>b.onclick=e=>{
+    e.stopPropagation();const ck=catKey(b.dataset.fold);
+    collapsed.has(ck)?collapsed.delete(ck):collapsed.add(ck);render()});
+  document.querySelectorAll(".node").forEach(el=>{
+    el.onpointerdown=e=>{
+      if(e.button===2)return; // 右键交给画布层：单击出菜单、长按拖动平移，在框上也一样
+      if(e.target.classList.contains("port")||e.target.classList.contains("fold")||e.target.tagName==="INPUT")return;
+      e.stopPropagation();
+      if(el.dataset.total)return; // 合计框只展示，不参与拖拽
+      const isCat=el.dataset.cat!==undefined,isRoot=!!el.dataset.root;
+      const dragAsset=el.dataset.asset?state.assets.find(x=>x.id===el.dataset.asset):null;
+      if(!isRoot&&!isCat&&!dragAsset&&!el.dataset.matroot)return;
+      const key=isRoot?rootKey():el.dataset.matroot?mode+":matroot:"+el.dataset.matroot:isCat?catKey(el.dataset.cat):assetKey(dragAsset);
+      if(el.dataset.asset){
+        if(e.shiftKey||e.metaKey||e.ctrlKey){selAssets.has(el.dataset.asset)?selAssets.delete(el.dataset.asset):selAssets.add(el.dataset.asset)}
+        else if(!selAssets.has(el.dataset.asset))selAssets=new Set([el.dataset.asset]);
+      }
+      const start=toWorld(e),orig={...pos[key]};let moved=false,snapped=false;
+      // 拖分类框时整条分支（分类+其下资产）一起自由移动
+      let branch=[];
+      const catBranch=name=>{branch.push({k:catKey(name),sel:`.node.cat[data-cat="${CSS.escape(name)}"]`});
+        const g=categories().find(x=>x.name===name);
+        if(g)g.list.forEach(a=>branch.push({k:assetKey(a),sel:`[data-asset="${a.id}"]`,skip:collapsed.has(catKey(name))}))};
+      const rootBranch=pl=>{branch.push({k:mode+":matroot:"+pl,sel:`[data-matroot="${CSS.escape(pl)}"]`});
+        if(boundMove)categories().filter(g=>g.name.startsWith(pl+" · ")).forEach(g=>catBranch(g.name))};
+      const inSel=(el.dataset.asset&&selAssets.has(el.dataset.asset))||(isCat&&selCats.has(el.dataset.cat))||(el.dataset.matroot&&selRoots.has(el.dataset.matroot));
+      if(inSel&&selAssets.size+selCats.size+selRoots.size>1){ // 框选多选后拖任一选中项，选中的资产/分类/证明框全部一起移动
+        selCats.forEach(catBranch);
+        selRoots.forEach(rootBranch);
+        selAssets.forEach(id=>{const a=state.assets.find(x=>x.id===id);if(a)branch.push({k:assetKey(a),sel:`[data-asset="${id}"]`})});
+      }
+      else if(el.dataset.asset&&selAssets.size>1&&selAssets.has(el.dataset.asset))
+        branch=[...selAssets].filter(id=>id!==el.dataset.asset).map(id=>{
+          const a=state.assets.find(x=>x.id===id);return{k:assetKey(a),sel:`[data-asset="${id}"]`}});
+      else if(isCat)branch=(categories().find(g=>g.name===el.dataset.cat)||{list:[]}).list.map(a=>({k:assetKey(a),sel:`[data-asset="${a.id}"]`,skip:collapsed.has(catKey(el.dataset.cat))}));
+      else if(boundMove&&(el.dataset.matroot||isRoot)){ // 总资产捆绑移动：该账单（或全部）分类+资产一起动
+        const pl=el.dataset.matroot;
+        categories().filter(g=>!pl||g.name.startsWith(pl+" · ")).forEach(g=>{
+          branch.push({k:catKey(g.name),sel:`[data-cat="${g.name}"]`});
+          g.list.forEach(a=>branch.push({k:assetKey(a),sel:`[data-asset="${a.id}"]`}))});
+      }
+      const seenK=new Set([key]);branch=branch.filter(b=>pos[b.k]&&!seenK.has(b.k)&&seenK.add(b.k));
+      const branchOrig=branch.map(b=>({...pos[b.k]}));
+      el.style.zIndex=15;
+      const move=ev=>{
+        const w=toWorld(ev),dx=w.x-start.x,dy=w.y-start.y;
+        if(Math.abs(dx)+Math.abs(dy)>3){moved=true;if(!snapped){snapshot();snapped=true}}
+        pos[key]={...orig,x:orig.x+dx,y:orig.y+dy};
+        el.style.left=pos[key].x+"px";el.style.top=pos[key].y+"px";
+        branch.forEach((b,i)=>{
+          if(b.skip)return; // 折叠分类下的资产隐藏，不跟随移动
+          pos[b.k]={...branchOrig[i],x:branchOrig[i].x+dx,y:branchOrig[i].y+dy};
+          const ae=document.querySelector(b.sel);
+          if(ae){ae.style.left=pos[b.k].x+"px";ae.style.top=pos[b.k].y+"px"}
+        });
+        if(el.dataset.asset){
+          const da=state.assets.find(a=>a.id===el.dataset.asset);
+          const cp=pos[key];
+          const hit=catAt(w)||catAt({x:cp.x+131,y:cp.y+assetH(da)/2}); // 指针或卡片中心进分类列都算
+          document.querySelectorAll(".node.cat").forEach(c=>c.classList.toggle("drop",!!hit&&c.dataset.cat===hit.name&&hit.name!==catOf(da)));
+          const u=document.elementFromPoint(ev.clientX,ev.clientY)?.closest?.("[data-unified]");
+          document.querySelectorAll("[data-unified]").forEach(x=>x.classList.toggle("drop",!!u&&x===u));
+        }
+        refreshLinks();
+      };
+      const up=ev=>{
+        removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+        if(el.dataset.asset&&moved){
+          const a=state.assets.find(x=>x.id===el.dataset.asset);
+          const u=document.elementFromPoint(ev.clientX,ev.clientY)?.closest?.("[data-unified]");
+          if(mode==="material"&&u){if(!snapped)snapshot();
+            const ids=selAssets.size>1&&selAssets.has(a.id)?[...selAssets]:[a.id];
+            ids.forEach(id=>{const x=state.assets.find(y=>y.id===id);if(x)x.bucket=u.dataset.unified});
+            toast(ids.length>1?"已把选中的 "+ids.length+" 项全部链接到统一分类："+u.dataset.unified:"已链接到统一分类："+u.dataset.unified);
+            render();return}
+          const cp=pos[key];
+          const hit=catAt(toWorld(ev))||catAt({x:cp.x+131,y:cp.y+assetH(a)/2});
+          if(hit&&selAssets.size>1&&selAssets.has(a.id)&&[...selAssets].some(id=>{const x=state.assets.find(y=>y.id===id);return x&&catOf(x)!==hit.name})){if(!snapped)snapshot();
+            selAssets.forEach(id=>{const x=state.assets.find(y=>y.id===id);if(!x)return;
+              if(mode==="material"&&hit.name.split(" · ")[0]!==(x.platform||"未知来源"))x.linked_to=hit.name;else x.linked_to=null;
+              setCat(x,hit.name);placeUnder(x,hit.name)});
+            toast("已把选中的 "+selAssets.size+" 项链接到 "+hit.name)}
+          else if(hit&&hit.name!==catOf(a)){if(!snapped)snapshot();
+            if(mode==="material"&&hit.name.split(" · ")[0]!==(a.platform||"未知来源")){
+              // 跨材料链接：资产留在自己账单里，链接到对方分类统一计算，画虚线表示
+              a.linked_to=hit.name;setCat(a,hit.name);placeUnder(a,hit.name);
+              toast("已链接到 "+hit.name+"，资产显示在对方分类下，来源仍是"+a.platform);
+            }else{a.linked_to=null;setCat(a,hit.name);placeUnder(a,hit.name);toast("已移动到 "+hit.name)}}
+          // 没链接到新分类：保留自由拖拽的位置，不回弹
+        }else if(isCat&&!moved){
+          // 手动判双击：拖拽的 pointerup 会重绘画布，浏览器 dblclick 落不到同一元素上
+          const now=Date.now();
+          if(lastCatClick.name===el.dataset.cat&&now-lastCatClick.time<450){
+            lastCatClick={name:null,time:0};
+            const ck=catKey(el.dataset.cat);
+            collapsed.has(ck)?collapsed.delete(ck):collapsed.add(ck);
+            render();saveNow();return;
+          }
+          lastCatClick={name:el.dataset.cat,time:now};
+          if(activeLinkStat){
+            const ls=(state.link_stats||[]).find(x=>x.id===activeLinkStat&&(!x.mode||x.mode===mode));
+            if(ls){const i=ls.cats.indexOf(el.dataset.cat);
+              if(i<0&&(ls.roots||[]).includes(el.dataset.cat.split(" · ")[0])){
+                toast("已链接该资产证明全部资产，不重复计算分类");render();return}
+              snapshot();
+              i>=0?ls.cats.splice(i,1):ls.cats.push(el.dataset.cat);
+              toast("链接统计："+ls.cats.join(" + "));render();return}
+          }
+          // 点击分类不改选中资产的分类（2026-12-21 用户要求移除误操作模式）；
+          // 改分类只走拖拽资产到分类、拖线等明确操作。
+        }
+        render();
+      };
+      addEventListener("pointermove",move);addEventListener("pointerup",up);
+    };
+    if(el.dataset.cat!==undefined){
+      el.ondblclick=e=>{ // 双击分类折叠/展开
+        e.stopPropagation();const ck=catKey(el.dataset.cat);
+        collapsed.has(ck)?collapsed.delete(ck):collapsed.add(ck);render();saveNow()};
+      el.dataset.rename="1";
+      el.startRename=()=>{
+      const name=el.dataset.cat,span=el.querySelector("[data-catname]");
+      const editName=mode==="material"?name.split(" · ").slice(1).join(" · "):name;
+      span.innerHTML=`<input class="edit" value="${esc(editName)}">`;
+      const inp=span.querySelector("input");inp.focus();inp.select();
+      let committed=false;
+      const commit=()=>{if(committed)return;committed=true;
+        const v=inp.value.trim();
+        const dup=v&&v!==editName&&(mode==="material"?state.bucket_registry.includes(v):categories().some(g=>g.name===v));
+        if(dup)toast("已有同名分类「"+v+"」，已保留原名，不会自动合并");
+        else if(v&&v!==editName){snapshot();
+        if(mode==="material"){ // 改的是统一分类名，两份账单的同名分类一起改
+          state.bucket_registry=state.bucket_registry.map(x=>x===editName?v:x);
+          Object.keys(state.material_bucket_registry||{}).forEach(pl=>{state.material_bucket_registry[pl]=[...new Set(state.material_bucket_registry[pl].map(x=>x===editName?v:x))]});
+          state.assets.forEach(a=>{if(a.bucket===editName)a.bucket=v;
+            if(a.linked_to&&a.linked_to.split(" · ").slice(1).join(" · ")===editName)
+              a.linked_to=a.linked_to.split(" · ")[0]+" · "+v});
+          Object.keys(pos).forEach(k=>{if(k.startsWith("material:cat:")&&k.split(" · ").slice(1).join(" · ")===editName){
+            pos[k.replace(" · "+editName," · "+v)]=pos[k];delete pos[k]}});
+          (state.link_stats||[]).forEach(ls=>{ls.cats=[...new Set((ls.cats||[]).map(c=>
+            c.split(" · ").slice(1).join(" · ")===editName?c.split(" · ")[0]+" · "+v:c))]});
+        }else{
+        state.assets.forEach(a=>{if(catOf(a)===name)setCat(a,v)});
+        if(mode==="bucket"){
+          state.bucket_registry=state.bucket_registry.map(x=>x===name?v:x);
+          Object.keys(state.material_bucket_registry||{}).forEach(pl=>{state.material_bucket_registry[pl]=[...new Set(state.material_bucket_registry[pl].map(x=>x===name?v:x))]});
+        }
+        else state.tag_registry[mode]=(state.tag_registry[mode]||[]).map(x=>x===name?v:x);
+        pos[catKey(v)]=pos[catKey(name)];delete pos[catKey(name)];(state.link_stats||[]).forEach(ls=>{if(ls.mode===mode)ls.cats=[...new Set((ls.cats||[]).map(c=>c===name?v:c))]});}}
+        render()};
+      inp.onblur=commit;
+      inp.onkeydown=ev=>{ev.stopPropagation();if(ev.key==="Enter")commit();if(ev.key==="Escape"){inp.value=editName;commit()}};
+      inp.onpointerdown=ev=>ev.stopPropagation();
+      setTimeout(()=>addEventListener("pointerdown",function outside(ev){
+        if(ev.target!==inp){removeEventListener("pointerdown",outside,true);commit()}
+      },true),0);
+      };
+    }
+  });
+  document.querySelectorAll("[data-linkstat]").forEach(el=>{
+    el.ondblclick=e=>{e.stopPropagation();const ls=(state.link_stats||[]).find(x=>x.id===el.dataset.linkstat);
+      const span=el.querySelector("[data-lsname]");if(!ls||!span)return;
+      span.innerHTML=`<input class="edit" value="${esc(ls.name||"链接统计")}">`;
+      const inp=span.querySelector("input");inp.focus();inp.select();let done=false;
+      const commit=()=>{if(done)return;done=true;const v=inp.value.trim();
+        if(!v){toast("名称不能为空，已保留原名")}
+        else if(v!==ls.name&&(state.link_stats||[]).some(x=>x.id!==ls.id&&x.name===v))toast("已有同名链接统计「"+v+"」，已保留原名");
+        else if(v!==ls.name){snapshot();ls.name=v}
+        render()};
+      inp.onblur=commit;inp.onpointerdown=ev=>ev.stopPropagation();
+      inp.onkeydown=ev=>{ev.stopPropagation();if(ev.key==="Enter")commit();
+        if(ev.key==="Escape"){inp.value=ls.name||"链接统计";commit()}}};
+    el.onpointerdown=e=>{
+      if(e.button===2)return;
+      e.stopPropagation();const ls=(state.link_stats||[]).find(x=>x.id===el.dataset.linkstat);if(!ls)return;
+      activeLinkStat=ls.id;toast("已选中链接统计，再点分类添加/移除，拖动可移动，右键菜单删除");
+      const start=toWorld(e),orig={x:ls.x,y:ls.y};let moved=false,snapped=false;
+      const move=ev=>{const w=toWorld(ev);if(Math.abs(w.x-start.x)+Math.abs(w.y-start.y)>3){moved=true;if(!snapped){snapshot();snapped=true}}
+        ls.x=orig.x+w.x-start.x;ls.y=orig.y+w.y-start.y;render()};
+      const up=()=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+        if(!moved){const now=Date.now();
+          if(lastLsClick.id===ls.id&&now-lastLsClick.time<450){lastLsClick={id:null,time:0};
+            render();const el2=document.querySelector(`[data-linkstat="${ls.id}"]`);
+            if(el2&&el2.ondblclick)el2.ondblclick({stopPropagation(){}});return}
+          lastLsClick={id:ls.id,time:now}}
+        render()};
+      addEventListener("pointermove",move);addEventListener("pointerup",up);
+    };
+  });
+  document.querySelectorAll("[data-linkport]").forEach(el=>{
+    el.onpointerdown=e=>{
+      if(e.button===2)return;
+      e.stopPropagation();const ls=(state.link_stats||[]).find(x=>x.id===el.dataset.linkport);if(!ls)return;
+      activeLinkStat=ls.id;
+      const move=ev=>{const w=toWorld(ev);render();
+        $("svg").innerHTML+=`<path d="M ${ls.x+320} ${ls.y+56} C ${ls.x+500} ${ls.y+48}, ${w.x-180} ${w.y}, ${w.x} ${w.y}" fill="none" stroke="#f5a623" stroke-width="3" stroke-dasharray="8 6"/>`;
+        const hit=catAt(w);
+        document.querySelectorAll(".node.cat[data-cat]").forEach(c=>c.classList.toggle("drop",!!hit&&c.dataset.cat===hit.name));};
+      const up=ev=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+        const w=toWorld(ev),hit=catAt(w);
+        const rootPl=[...new Set(state.assets.map(a=>a.platform||"未知来源"))].find(pl=>{
+          const mp=pos[mode+":matroot:"+pl];return mp&&w.x>=mp.x&&w.x<=mp.x+280&&w.y>=mp.y&&w.y<=mp.y+96});
+        const rootEl=rootPl?{dataset:{matroot:rootPl}}:null;
+        if(hit&&(ls.roots||[]).includes(hit.name.split(" · ")[0])){toast("已链接该资产证明全部资产，不重复计算分类")}
+        else if(hit){if(!ls.cats.includes(hit.name)){snapshot();ls.cats.push(hit.name)}
+          toast("链接统计已链接分类："+hit.name)}
+        else if(rootEl){const pl=rootEl.dataset.matroot;snapshot();
+          ls.roots=ls.roots||[];if(!ls.roots.includes(pl))ls.roots.push(pl);ls.cats=(ls.cats||[]).filter(c=>!c.startsWith(pl+" · "));
+          toast("链接统计已链接 "+pl+" 资产证明（全部资产）")}
+        render()};
+      addEventListener("pointermove",move);addEventListener("pointerup",up);
+    };
+  });
+  document.querySelectorAll("[data-port]").forEach(el=>{
+    el.onpointerdown=e=>{
+      if(e.button===2)return;
+      e.stopPropagation();
+      const a=state.assets.find(x=>x.id===el.dataset.port);if(!a)return;
+      const move=ev=>{const w=toWorld(ev),p=pos[assetKey(a)];render();
+        $("svg").innerHTML+=`<path class="temp" d="M ${p.x+150} ${p.y} L ${w.x} ${w.y}"/>`;
+        const hit=catAt(w);
+        document.querySelectorAll(".node.cat").forEach(c=>c.classList.toggle("drop",!!hit&&c.dataset.cat===hit.name));};
+      const up=ev=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+        const hit=catAt(toWorld(ev));
+        if(hit&&hit.name!==catOf(a)){snapshot();
+          if(mode==="material"&&hit.name.split(" · ")[0]!==(a.platform||"未知来源"))a.linked_to=hit.name;else a.linked_to=null;
+          setCat(a,hit.name);placeUnder(a,hit.name)}
+        render()};
+      addEventListener("pointermove",move);addEventListener("pointerup",up);
+    };
+  });
+  document.querySelectorAll("path.link").forEach(el=>el.onclick=e=>{e.stopPropagation();selLink=el.dataset.link;render()});
+}
+$("wrap").onpointerdown=e=>{
+  if(e.button===2){ // 右键：单击出菜单，长按/拖动平移视野
+    rightDragged=false;const sx=e.clientX,sy=e.clientY,ox=panX,oy=panY,t0=Date.now();
+    const move=ev=>{if(Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)>5)rightDragged=true;
+      if(rightDragged){panX=ox+ev.clientX-sx;panY=oy+ev.clientY-sy;render()}};
+    const up=ev=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+      if(Date.now()-t0>350)rightDragged=true;
+      if(!rightDragged)openMenu({clientX:ev.clientX,clientY:ev.clientY,
+        target:document.elementFromPoint(ev.clientX,ev.clientY)||e.target})};
+    addEventListener("pointermove",move);addEventListener("pointerup",up);return;
+  }
+  if(e.target.closest(".node")||e.target.closest("#menu"))return;
+  const r=$("wrap").getBoundingClientRect();
+  if(spaceDown&&e.button===0){const sx=e.clientX,sy=e.clientY,ox=panX,oy=panY;
+    const move=ev=>{panX=ox+ev.clientX-sx;panY=oy+ev.clientY-sy;render()};
+    const up=()=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up)};
+    addEventListener("pointermove",move);addEventListener("pointerup",up);return}
+  if(e.button===0&&!e.altKey){ // 拖空白圈选
+    const x0=e.clientX-r.left,y0=e.clientY-r.top,box=$("box");
+    const move=ev=>{
+      const x1=ev.clientX-r.left,y1=ev.clientY-r.top;
+      box.style.display="block";
+      box.style.left=Math.min(x0,x1)+"px";box.style.top=Math.min(y0,y1)+"px";
+      box.style.width=Math.abs(x1-x0)+"px";box.style.height=Math.abs(y1-y0)+"px";
+    };
+    const up=ev=>{
+      removeEventListener("pointermove",move);removeEventListener("pointerup",up);box.style.display="none";
+      const a=toWorld({clientX:Math.min(e.clientX,ev.clientX),clientY:Math.min(e.clientY,ev.clientY)});
+      const b=toWorld({clientX:Math.max(e.clientX,ev.clientX),clientY:Math.max(e.clientY,ev.clientY)});
+      if(Math.abs(ev.clientX-e.clientX)<5&&Math.abs(ev.clientY-e.clientY)<5){selAssets.clear();selCats.clear();selRoots.clear();selCat=null;selRoot=null;selLink=null;hitId=null;activeLinkStat=null;selUnified=null;selUnifiedCats.clear();render();return}
+      // 框选可多选：资产、分类框、资产证明框都在范围内就一起选中（2026-12-22 用户要求）
+      selAssets=new Set(state.assets.filter(x=>{const p=pos[assetKey(x)];
+        return p&&p.x+150>=a.x&&p.x+150<=b.x&&p.y+38>=a.y&&p.y+38<=b.y&&!collapsed.has(catKey(catOf(x)))}).map(x=>x.id));
+      selCats=new Set(categories().filter(g=>{const p=pos[catKey(g.name)];
+        return p&&p.x+135>=a.x&&p.x+135<=b.x&&p.y+48>=a.y&&p.y+48<=b.y}).map(g=>g.name));
+      selRoots=new Set(mode==="material"?[...new Set(visAssets().map(x=>x.platform||"未知来源"))].filter(pl=>{
+        const p=pos[mode+":matroot:"+pl];return p&&p.x+140>=a.x&&p.x+140<=b.x&&p.y+48>=a.y&&p.y+48<=b.y}):[]);
+      selCat=[...selCats][0]||null;selRoot=[...selRoots][0]||null;
+      if(activeLinkStat&&selCats.size){ // 链接统计已选中时框选分类，直接批量添加（已链接整份证明的不重复计算）
+        const ls=(state.link_stats||[]).find(x=>x.id===activeLinkStat&&(!x.mode||x.mode===mode));
+        if(ls){const add=[...selCats].filter(n=>!ls.cats.includes(n)&&!(ls.roots||[]).includes(n.split(" · ")[0]));
+          if(add.length){snapshot();ls.cats.push(...add);toast("链接统计已添加 "+add.length+" 个分类："+ls.cats.join(" + "))}}}
+      selUnified=null;selUnifiedCats.clear();render();applyUnifiedHighlight(true);
+    };
+    addEventListener("pointermove",move);addEventListener("pointerup",up);return;
+  }
+  selAssets.clear();selLink=null;hitId=null;
+  const sx=e.clientX,sy=e.clientY,ox=panX,oy=panY;
+  const move=ev=>{panX=ox+ev.clientX-sx;panY=oy+ev.clientY-sy;render()};
+  const up=()=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up)};
+  addEventListener("pointermove",move);addEventListener("pointerup",up);render();
+};
+$("wrap").onwheel=e=>{
+  e.preventDefault();
+  const r=$("wrap").getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  const wx=(mx-panX)/scale,wy=(my-panY)/scale; // 鼠标下的世界坐标
+  scale=Math.min(1.8,Math.max(.18,scale*(e.deltaY<0?1.08:.92)));
+  panX=mx-wx*scale;panY=my-wy*scale; // 缩放后该点仍在鼠标下
+  render();
+};
+let spaceDown=false;
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.code==="Space"){spaceDown=true;e.preventDefault();return}
+  if(e.key==="Escape"&&activeLinkStat){activeLinkStat=null;render();return}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redo():undo();return}
+  if((e.key==="Delete"||e.key==="Backspace")&&(selRoots.size||selRoot)){snapshot();
+    const pls=selRoots.size?[...selRoots]:[selRoot];
+    state.hidden_platforms=[...new Set([...(state.hidden_platforms||[]),...pls])];
+    (state.link_stats||[]).forEach(ls=>{ls.roots=(ls.roots||[]).filter(x=>!pls.includes(x));
+      ls.cats=(ls.cats||[]).filter(c=>!pls.includes(c.split(" · ")[0]))});
+    selRoots.clear();selRoot=null;selCats.clear();selCat=null;selAssets.clear();render();
+    toast(pls.join("、")+"资产证明已删除，顶部账单按钮可重新打开");return}
+  if((e.key==="Delete"||e.key==="Backspace")&&(selCats.size||selCat)){snapshot();
+    const names=selCats.size?[...selCats]:[selCat];
+    state.assets=state.assets.filter(a=>!names.includes(catOf(a))&&!selAssets.has(a.id));
+    selCats.clear();selCat=null;selAssets.clear();render();
+    toast("已删除「"+names.join("、")+"」下的资产，分类变灰保留（可 Ctrl+Z 撤销）");return}
+  if((e.key==="Delete"||e.key==="Backspace")&&selAssets.size){
+    snapshot();const n=selAssets.size;
+    state.assets=state.assets.filter(x=>!selAssets.has(x.id));
+    toast("已删除选中的 "+n+" 项资产（可 Ctrl+Z 撤销）");selAssets.clear();render();return}
+  if((e.key==="Delete"||e.key==="Backspace")&&activeLinkStat){
+    snapshot();state.link_stats=(state.link_stats||[]).filter(x=>x.id!==activeLinkStat);
+    activeLinkStat=null;render();return}
+  if((e.key==="Delete"||e.key==="Backspace")&&selLink){
+    const a=state.assets.find(x=>x.id===selLink);
+    if(a){snapshot();state.assets=state.assets.filter(x=>x.id!==a.id);toast("已删除资产（可 Ctrl+Z 撤销）")}
+    selLink=null;render();
+  }
+});
+addEventListener("keyup",e=>{if(e.code==="Space")spaceDown=false});
+if($("zoomSlider"))$("zoomSlider").oninput=e=>{const r=$("wrap").getBoundingClientRect();
+  const cx=(r.width/2-panX)/scale,cy=(r.height/2-panY)/scale;
+  scale=Math.min(1.8,Math.max(.18,e.target.value/100));
+  panX=r.width/2-cx*scale;panY=r.height/2-cy*scale;render()};
+$("minimap").onwheel=e=>{e.preventDefault();
+  const r=$("wrap").getBoundingClientRect();
+  const cx=(r.width/2-panX)/scale,cy=(r.height/2-panY)/scale;
+  scale=Math.min(1.8,Math.max(.18,scale*(e.deltaY<0?1.1:.9)));
+  panX=r.width/2-cx*scale;panY=r.height/2-cy*scale;render()};
+$("minimap").onpointerdown=e=>{const cv=$("minimap");e.stopPropagation();
+  const jump=ev=>{const mm=cv._mm;if(!mm)return;const r=cv.getBoundingClientRect();
+    centerOn(mm.minX+(ev.clientX-r.left-mm.ox)/mm.sc,mm.minY+(ev.clientY-r.top-mm.oy)/mm.sc)};
+  jump(e);
+  const move=ev=>jump(ev);
+  const up=()=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up)};
+  addEventListener("pointermove",move);addEventListener("pointerup",up)};
+document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;selAssets.clear();selCats.clear();selRoots.clear();selCat=null;selRoot=null;selLink=null;activeLinkStat=null;selUnified=null;selUnifiedCats.clear();layout(false);render()});
+$("helpBtn").onclick=()=>{const h=$("hint");h.style.display=h.style.display==="none"?"block":"none"};
+$("bindBtn").onclick=()=>{boundMove=!boundMove;$("bindBtn").textContent="捆绑移动："+(boundMove?"开":"关");
+  persist();toast(boundMove?"捆绑移动已开：拖总资产整份账单一起动":"捆绑移动已关：总资产自由移动，其他不动")};
+$("undoBtn").onclick=undo;$("redoBtn").onclick=redo;
+$("layoutBtn").onclick=()=>{layout(true);render()};
+$("fitBtn").onclick=()=>{
+  layout(false);
+  const pts=Object.entries(pos).filter(([k])=>k.startsWith(mode+":")).map(([,v])=>v);
+  (state.link_stats||[]).filter(ls=>!ls.mode||ls.mode===mode).forEach(ls=>pts.push({x:ls.x,y:ls.y}));
+  Object.values(state.category_links||{}).forEach(dst=>{const dp=pos[catKey(dst)];if(dp)pts.push({x:dp.x+840,y:dp.y+110})});
+  if(!pts.length)return;
+  const minX=Math.min(...pts.map(q=>q.x)),minY=Math.min(...pts.map(q=>q.y));
+  const maxX=Math.max(...pts.map(q=>q.x+300)),maxY=Math.max(...pts.map(q=>q.y+110));
+  const leftW=280,rightW=280,topH=130,botH=180;
+  const availW=Math.max(200,$("wrap").clientWidth-leftW-rightW),availH=Math.max(200,$("wrap").clientHeight-topH-botH);
+  scale=Math.max(.05,Math.min(1,availW/(maxX-minX),availH/(maxY-minY)));
+  panX=leftW+(availW-(maxX-minX)*scale)/2-minX*scale;
+  panY=topH+(availH-(maxY-minY)*scale)/2-minY*scale;render();
+};
+document.addEventListener("pointerdown",e=>{
+  // 单击单选（2026-12-22 用户要求）：同一时刻只保留一个选中对象，分类/证明框/资产互斥；
+  // 框选多选（资产/分类/证明框）是明确行为不受影响，拖已选中的项保持多选一起移动，
+  // Shift/Ctrl 点选可增减多选。
+  const c=e.target.closest&&e.target.closest(".node.cat[data-cat]");
+  const r=e.target.closest&&e.target.closest("[data-matroot]");
+  const a=e.target.closest&&e.target.closest(".node.asset[data-asset]");
+  const mod=e.shiftKey||e.metaKey||e.ctrlKey;
+  const clearAssetSel=()=>{selAssets.clear();
+    document.querySelectorAll(".node.asset.sel").forEach(el=>el.classList.remove("sel"))};
+  if(c){
+    if(mod){selCats.has(c.dataset.cat)?selCats.delete(c.dataset.cat):selCats.add(c.dataset.cat);
+      selCat=selCats.has(c.dataset.cat)?c.dataset.cat:([...selCats][0]||null)}
+    else if(!selCats.has(c.dataset.cat)){selCats=new Set([c.dataset.cat]);selCat=c.dataset.cat;
+      selRoots.clear();selRoot=null;clearAssetSel()}
+    else selCat=c.dataset.cat;
+  }else if(r){
+    if(mod){selRoots.has(r.dataset.matroot)?selRoots.delete(r.dataset.matroot):selRoots.add(r.dataset.matroot);
+      selRoot=selRoots.has(r.dataset.matroot)?r.dataset.matroot:([...selRoots][0]||null)}
+    else if(!selRoots.has(r.dataset.matroot)){selRoots=new Set([r.dataset.matroot]);selRoot=r.dataset.matroot;
+      selCats.clear();selCat=null;clearAssetSel()}
+    else selRoot=r.dataset.matroot;
+  }else if(a){
+    selCat=null;selRoot=null;
+    if(!mod&&!selAssets.has(a.dataset.asset)){selCats.clear();selRoots.clear()}
+  }else{selCat=null;selRoot=null;selCats.clear();selRoots.clear()}
+  if(c){selUnifiedCats.clear();
+    selUnified=selCats.has(c.dataset.cat)?bucketOfCat(c.dataset.cat):(selCat?bucketOfCat(selCat):null)}
+  else if(!e.target.closest||!e.target.closest("[data-unified]")){selUnified=null;selUnifiedCats.clear()}
+  document.querySelectorAll(".node.cat[data-cat]").forEach(el=>el.classList.toggle("sel",el.dataset.cat===selCat||selCats.has(el.dataset.cat)||selUnifiedCats.has(el.dataset.cat)));
+  applyUnifiedHighlight(!!c);
+  document.querySelectorAll("[data-matroot]").forEach(el=>el.classList.toggle("sel",el.dataset.matroot===selRoot||selRoots.has(el.dataset.matroot)))},true);
+$("search").onkeydown=e=>{
+  if(e.key!=="Enter")return;
+  const q=e.target.value.trim();if(!q)return;
+  const a=state.assets.find(x=>x.name.includes(q)||String(x.code).includes(q));
+  if(!a){toast("没找到资产："+q);return}
+  collapsed.delete(catKey(catOf(a)));hitId=a.id;selAssets=new Set([a.id]);layout(false);
+  const p=pos[assetKey(a)];centerOn(p.x+150,p.y+38);
+};
+// 右键菜单
+const menu=$("menu");
+let toastTimer=null;
+function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",3600)}
+function showMenu(x,y,items){
+  menu.innerHTML=items.map((it,i)=>it==="sep"?'<div class="sep"></div>':`<button data-mi="${i}">${esc(it[0])}</button>`).join("");
+  menu.style.display="block";
+  menu.style.left=Math.max(8,Math.min(x,innerWidth-240))+"px";menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8))+"px";
+  menu.querySelectorAll("[data-mi]").forEach(b=>b.onclick=()=>{menu.style.display="none";items[+b.dataset.mi][1]()});
+}
+addEventListener("pointerdown",e=>{if(!menu.contains(e.target))menu.style.display="none"});
+function addCategory(at){
+  // 不用 prompt（内嵌预览里会被浏览器拦截），先建框再就地改名
+  snapshot();
+  const isBucket=mode==="bucket"||mode==="material";
+  const existing=new Set(isBucket?state.bucket_registry:categories().map(g=>g.name));
+  const base=isBucket?"新资产分类":"新"+modeLabel();
+  let n=base,i=2;while(existing.has(n))n=base+(i++);
+  if(isBucket)state.bucket_registry.push(n);
+  else{state.tag_registry[mode]=state.tag_registry[mode]||[];state.tag_registry[mode].push(n)}
+  if(mode==="material"){
+    [...new Set(visAssets().map(a=>a.platform||"未知来源"))].forEach(pl=>{
+      ensureMaterialBucket(pl,n);
+      const own=categories().filter(g=>g.name.startsWith(pl+" · "));
+      const ps=own.map(g=>pos[catKey(g.name)]).filter(Boolean);
+      const x=ps.length?Math.max(...ps.map(p=>p.x))+330:(at?at.x-120:40);
+      const y=ps.length?ps[0].y:(at?at.y-20:210);
+      pos[catKey(pl+" · "+n)]={x,y,mode};
+    });
+  }else if(at)pos[catKey(n)]={x:at.x-120,y:at.y-20,mode}; // 分类在当前鼠标附近创建
+  layout(false);render();saveNow();
+  const el=document.querySelector(mode==="material"?`.node.cat[data-cat$=" · ${CSS.escape(n)}"]`:`.node.cat[data-cat="${CSS.escape(n)}"]`);
+  if(el&&el.startRename)el.startRename()
+}
+$("wrap").addEventListener("contextmenu",e=>e.preventDefault()); // 菜单由右键单击 pointerup 触发，长按拖动不出
+
+// 统一分类（bucket）重命名/删除：右侧汇总与画布分类框共用同一口径
+function renameBucket(oldName,newName){
+  snapshot();
+  state.bucket_registry=state.bucket_registry.map(x=>x===oldName?newName:x);
+  Object.keys(state.material_bucket_registry||{}).forEach(pl=>{state.material_bucket_registry[pl]=[...new Set(state.material_bucket_registry[pl].map(x=>x===oldName?newName:x))]});
+  state.assets.forEach(a=>{if(a.bucket===oldName)a.bucket=newName;
+    if(a.linked_to&&a.linked_to.split(" · ").slice(1).join(" · ")===oldName)
+      a.linked_to=a.linked_to.split(" · ")[0]+" · "+newName});
+  Object.values(state.structure_assignments||{}).forEach(as=>{if(as.bucket===oldName)as.bucket=newName;
+    if(as.linked_to&&as.linked_to.split(" · ").slice(1).join(" · ")===oldName)
+      as.linked_to=as.linked_to.split(" · ")[0]+" · "+newName});
+  Object.keys(pos).forEach(k=>{
+    if(k==="bucket:cat:"+oldName){pos["bucket:cat:"+newName]=pos[k];delete pos[k]}
+    else if(k.startsWith("material:cat:")&&k.split(" · ").slice(1).join(" · ")===oldName){
+      pos[k.replace(" · "+oldName," · "+newName)]=pos[k];delete pos[k]}});
+  collapsed=new Set([...collapsed].map(k=>k==="bucket:cat:"+oldName?"bucket:cat:"+newName:
+    (k.startsWith("material:cat:")&&k.split(" · ").slice(1).join(" · ")===oldName)?k.replace(" · "+oldName," · "+newName):k));
+  (state.link_stats||[]).forEach(ls=>{ls.cats=[...new Set((ls.cats||[]).map(c=>
+    c===oldName?newName:(c.split(" · ").slice(1).join(" · ")===oldName?c.split(" · ")[0]+" · "+newName:c)))]});
+  if(selUnified===oldName)selUnified=newName;
+  if(expandedUnified===oldName)expandedUnified=newName;
+  if(selCat===oldName)selCat=newName;
+  selCats=new Set([...selCats].map(c=>c===oldName?newName:
+    (c.split(" · ").slice(1).join(" · ")===oldName?c.split(" · ")[0]+" · "+newName:c)));
+  selUnifiedCats=new Set([...selUnifiedCats].map(c=>c===oldName?newName:
+    (c.split(" · ").slice(1).join(" · ")===oldName?c.split(" · ")[0]+" · "+newName:c)));
+  layout(false);render();
+}
+function deleteBucket(name){
+  snapshot(); // 可 Ctrl+Z 撤销；资产不丢，回到待人工确认/未汇总（与画布删除分类口径一致）
+  state.bucket_registry=state.bucket_registry.filter(t=>t!==name);
+  Object.keys(state.material_bucket_registry||{}).forEach(pl=>state.material_bucket_registry[pl]=state.material_bucket_registry[pl].filter(t=>t!==name));
+  state.assets.forEach(a=>{if(a.bucket===name||(a.linked_to&&a.linked_to.split(" · ").slice(1).join(" · ")===name)){
+    a.bucket="待人工确认";a.linked_to=null}});
+  Object.values(state.structure_assignments||{}).forEach(as=>{if(as.bucket===name){as.bucket="待人工确认";as.linked_to=""}});
+  Object.keys(pos).forEach(k=>{if(k==="bucket:cat:"+name||(k.startsWith("material:cat:")&&k.split(" · ").slice(1).join(" · ")===name))delete pos[k]});
+  (state.link_stats||[]).forEach(ls=>{ls.cats=(ls.cats||[]).filter(c=>c!==name&&c.split(" · ").slice(1).join(" · ")!==name)});
+  if(selUnified===name)selUnified=null;
+  if(expandedUnified===name)expandedUnified=null;
+  if(selCat===name||(selCat&&selCat.split(" · ").slice(1).join(" · ")===name))selCat=null;
+  selCats=new Set([...selCats].filter(c=>c!==name&&c.split(" · ").slice(1).join(" · ")!==name));
+  selUnifiedCats=new Set([...selUnifiedCats].filter(c=>c!==name&&c.split(" · ").slice(1).join(" · ")!==name));
+  layout(false);render();
+  toast("已删除分类「"+name+"」，其中资产已回到待人工确认（未汇总），Ctrl+Z 可撤销");
+}
+function confirmDeleteBucket(x,y,name){
+  const cnt=state.assets.filter(a=>a.bucket===name).length;
+  showMenu(x,y,[
+    ["确认删除"+(cnt?"（"+cnt+" 项资产回到待人工确认）":""),()=>deleteBucket(name)],
+    ["取消",()=>{}],
+  ]);
+}
+function openMenu(e){
+  const at=toWorld(e),addHere=()=>addCategory(at);
+  const lsLinkEl=e.target.closest("[data-lslink]")||document.elementsFromPoint(e.clientX,e.clientY).find(el=>el.dataset&&el.dataset.lslink);
+  if(lsLinkEl){
+    const ls=(state.link_stats||[]).find(x=>x.id===lsLinkEl.dataset.lslink);
+    const label=lsLinkEl.dataset.lsroot?lsLinkEl.dataset.lsroot+"资产证明":lsLinkEl.dataset.lscat;
+    showMenu(e.clientX,e.clientY,[["删除链接线（"+label+"）",()=>{snapshot();
+      if(ls){if(lsLinkEl.dataset.lsroot)ls.roots=(ls.roots||[]).filter(pl=>pl!==lsLinkEl.dataset.lsroot);
+        else ls.cats=(ls.cats||[]).filter(c=>c!==lsLinkEl.dataset.lscat)}
+      render()}]]);
+    return}
+  const rootEl=e.target.closest("[data-matroot]");
+  if(rootEl){const pl=rootEl.dataset.matroot;
+    showMenu(e.clientX,e.clientY,[["删除「"+pl+"资产证明」（整份消失，可撤销）",()=>{
+      snapshot();state.hidden_platforms=[...new Set([...(state.hidden_platforms||[]),pl])];
+      (state.link_stats||[]).forEach(ls=>{ls.roots=(ls.roots||[]).filter(x=>x!==pl);
+        ls.cats=(ls.cats||[]).filter(c=>!c.startsWith(pl+" · "))});
+      selRoot=null;render();toast(pl+"资产证明已删除，顶部账单按钮可重新打开")}]]);
+    return}
+  const lsEl=e.target.closest("[data-linkstat]");
+  const catEl=e.target.closest(".node.cat[data-cat]"),assetEl=e.target.closest(".node.asset");
+  if(lsEl){
+    showMenu(e.clientX,e.clientY,[
+      ["删除链接统计",()=>{snapshot();
+        state.link_stats=(state.link_stats||[]).filter(x=>x.id!==lsEl.dataset.linkstat);
+        if(activeLinkStat===lsEl.dataset.linkstat)activeLinkStat=null;render()}],
+    ]);
+  }else if(catEl){
+    const name=catEl.dataset.cat,ck=catKey(name);
+    showMenu(e.clientX,e.clientY,[
+      ["定位到画布",()=>locateBucket(name)],
+      ["新增"+(mode==="material"?"资产分类":modeLabel()),addHere],
+      [collapsed.has(ck)?"展开":"折叠",()=>{collapsed.has(ck)?collapsed.delete(ck):collapsed.add(ck);render()}],
+      ["重命名",()=>catEl.startRename&&catEl.startRename()],
+      "sep",
+      ["删除",()=>{
+        if(mode==="material")confirmDeleteBucket(e.clientX,e.clientY,name.split(" · ").slice(1).join(" · "));
+        else if(mode==="bucket")confirmDeleteBucket(e.clientX,e.clientY,name);
+        else{const cnt=state.assets.filter(a=>catOf(a)===name).length;
+          showMenu(e.clientX,e.clientY,[
+            ["确认删除"+(cnt?"（"+cnt+" 项资产变为未打标签）":""),()=>{
+              snapshot();
+              state.assets.forEach(a=>{if(catOf(a)===name)setCat(a,"未打标签")});
+              state.tag_registry[mode]=(state.tag_registry[mode]||[]).filter(t=>t!==name);
+              (state.link_stats||[]).forEach(ls=>{if(ls.mode===mode)ls.cats=(ls.cats||[]).filter(c=>c!==name)});
+              layout(false);render()}],
+            ["取消",()=>{}]])}}],
+    ]);
+  }else if(assetEl){
+    const a=state.assets.find(x=>x.id===assetEl.dataset.asset);
+    if(!selAssets.has(a.id))selAssets=new Set([a.id]);
+    const items=[["新增"+(mode==="material"?"资产分类":modeLabel()),addHere],"sep"];
+    items.push(["断开连线",()=>{snapshot();
+      selAssets.forEach(id=>{const x=state.assets.find(y=>y.id===id);if(x)disconnectAsset(x)});
+      selAssets.clear();render()}]);
+    showMenu(e.clientX,e.clientY,items);render();
+  }else{
+    showMenu(e.clientX,e.clientY,[
+      ["新增"+(mode==="material"?"资产分类":modeLabel()),addHere],
+      ["新建链接统计",()=>{snapshot();state.link_stats=state.link_stats||[];
+        const ls={id:"ls"+Date.now(),mode,x:at.x-160,y:at.y-56,cats:[],name:newLinkStatName()};
+        state.link_stats.push(ls);activeLinkStat=ls.id;render();
+        toast("链接统计已新建，点分类添加统计")} ],"sep",
+      ["自动排版",()=>{layout(true);render()}],
+      ["适应画布",()=>$("fitBtn").click()],
+      ["全部展开",()=>{collapsed.clear();render()}],
+      ["全部折叠",()=>{categories().forEach(g=>collapsed.add(catKey(g.name)));render()}],
+    ]);
+  }
+}
+// 内嵌预览（iframe sandbox 无 allow-downloads / 无剪贴板权限）会静默拦截下载和复制，
+// 最后兜底：弹窗展示全文并全选，用户手动 Cmd+C / Ctrl+C 一定可用。
+function showTextFallback(name,text){
+  let mask=$("dlFallback");
+  if(mask)mask.remove();
+  mask=document.createElement("div");mask.id="dlFallback";
+  mask.style.cssText="position:fixed;inset:0;background:rgba(20,22,40,.55);z-index:9999;display:flex;align-items:center;justify-content:center";
+  const box=document.createElement("div");
+  box.style.cssText="background:#fff;border-radius:14px;padding:18px;width:min(680px,92vw);max-height:88vh;display:flex;flex-direction:column;gap:10px;box-shadow:0 18px 50px rgba(0,0,0,.3)";
+  const title=document.createElement("div");title.textContent="手动保存「"+name+"」";
+  title.style.cssText="font-size:16px;font-weight:700;color:#22263a";
+  const tip=document.createElement("div");
+  tip.textContent="当前是内嵌预览，下载被拦截了。不用自己存文件：下面内容已全选，按 Cmd+C（Windows 按 Ctrl+C）复制，粘贴回 Agent 对话里发送，AI 会帮你保存分类结构；或用系统浏览器打开画布文件，再点保存就能直接下载。";
+  tip.style.cssText="font-size:13px;line-height:1.6;color:#555a70";
+  const ta=document.createElement("textarea");ta.value=(name.includes("分类结构")?"这是我的分类结构，请帮我保存：\n":"")+text;ta.readOnly=true;ta.spellcheck=false;
+  ta.style.cssText="width:100%;height:46vh;font:12px/1.5 ui-monospace,Menlo,monospace;border:1px solid #dfe3f2;border-radius:8px;padding:10px;box-sizing:border-box;resize:vertical";
+  const row=document.createElement("div");row.style.cssText="display:flex;gap:10px;justify-content:flex-end";
+  const copyBtn=document.createElement("button");copyBtn.textContent="复制全部";
+  copyBtn.style.cssText="background:#6c5ce7;color:#fff;border:0;border-radius:8px;padding:8px 18px;font-size:14px;cursor:pointer";
+  copyBtn.onclick=()=>{
+    ta.focus();ta.select();
+    const done=ok=>{copyBtn.textContent=ok?"已复制 ✓":"已全选，请按 Cmd+C"};
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText(ta.value).then(()=>done(true),()=>{try{done(document.execCommand("copy"))}catch(e){done(false)}});
+    else{try{done(document.execCommand("copy"))}catch(e){done(false)}}
+  };
+  const closeBtn=document.createElement("button");closeBtn.textContent="关闭";
+  closeBtn.style.cssText="background:#eef0fa;color:#333;border:0;border-radius:8px;padding:8px 18px;font-size:14px;cursor:pointer";
+  closeBtn.onclick=()=>mask.remove();
+  mask.onclick=e=>{if(e.target===mask)mask.remove()};
+  row.append(copyBtn,closeBtn);box.append(title,tip,ta,row);mask.appendChild(box);
+  document.body.appendChild(mask);
+  ta.focus();ta.select();
+}
+function download(name,text,type){
+  const url=URL.createObjectURL(new Blob([text],{type}));
+  const a=document.createElement("a");a.href=url;a.download=name;a.style.display="none";
+  document.body.appendChild(a);a.click();a.remove();
+  // 兜底：内嵌预览会拦截下载/复制，给手动链接、复制按钮和文本窗口三条路
+  const t=$("toast");t.innerHTML="";
+  const span=document.createElement("span");span.textContent="已生成「"+name+"」，若没有自动下载（内嵌预览会拦截），";
+  const link=document.createElement("a");link.href=url;link.download=name;link.textContent="点这里下载";
+  link.style.cssText="color:#ffd166;font-weight:700;text-decoration:underline;cursor:pointer";
+  const btnCss="margin-left:10px;background:#3a3d4d;color:#fff;border:1px solid #555a70;border-radius:6px;padding:2px 10px;cursor:pointer;font-size:12px";
+  const copy=document.createElement("button");copy.textContent="复制内容";copy.style.cssText=btnCss;
+  copy.onclick=()=>{
+    const fail=()=>{copy.textContent="复制被拦截";showTextFallback(name,text)};
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText(text).then(()=>copy.textContent="已复制",fail);
+    else fail();
+  };
+  const win=document.createElement("button");win.textContent="文本窗口";win.style.cssText=btnCss;
+  win.onclick=()=>showTextFallback(name,text);
+  t.append(span,link,copy,win);t.style.display="block";
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",60000);
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+}
+
+// 分类结构补丁：只保存分类/标签/位置，不含金额。
+// 用户在自动分类基础上改的归类就是补丁；下次导入新证明，包含的资产按补丁显示，不包含的不显示，补丁保留等它回来。
+function buildStructure(){
+  // 不在当前账单里的旧补丁保留等它回来；在场的资产以当前归类为准，
+  // 不能让导入时的旧补丁覆盖用户后来手动改的归类。
+  const assignments={...(state.structure_assignments||{})};
+  state.assets.forEach(a=>{assignments[identity(a)]={
+    bucket:a.bucket,
+    financial:((a.tags||{}).financial||[])[0]||"",
+    region:((a.tags||{}).region||[])[0]||"",
+    custom:((a.tags||{}).custom||[])[0]||"",linked_to:a.linked_to||""}});
+  state.structure_assignments=assignments;
+  return {kind:"guoguo-asset-structure",version:1,
+    bucket_registry:state.bucket_registry,material_bucket_registry:state.material_bucket_registry,tag_registry:state.tag_registry,
+    assignments,positions:pos,collapsed:[...collapsed],
+    category_links:state.category_links||{},link_stats:JSON.parse(JSON.stringify(state.link_stats||[]))};
+}
+function applyStructure(st){
+  if(!st||st.kind!=="guoguo-asset-structure")return false;
+  snapshot();
+  state.bucket_registry=st.bucket_registry||state.bucket_registry;
+  state.material_bucket_registry=st.material_bucket_registry||state.material_bucket_registry;
+  state.tag_registry=st.tag_registry||state.tag_registry;
+  state.structure_assignments=st.assignments||{};
+  state.assets.forEach(a=>{
+    const as=state.structure_assignments[identity(a)];if(!as)return;
+    if(as.bucket)a.bucket=as.bucket;
+    a.linked_to=as.linked_to||null;
+    a.tags=a.tags||{financial:[],region:[],custom:[]};
+    ["financial","region","custom"].forEach(k=>{if(k in as)a.tags[k]=as[k]?[as[k]]:[]}); // 补丁里清空的标签也要清掉
+  });
+  state.category_links=st.category_links||{};
+  if(Array.isArray(st.link_stats))state.link_stats=st.link_stats;
+  normalizeState();
+  if(st.positions)pos=st.positions;
+  collapsed=new Set(st.collapsed||[]);
+  layout(false);render();saveNow();
+  return true;
+}
+$("exportStruct").onclick=()=>{download("果果资产分类结构.json",JSON.stringify(buildStructure(),null,2),"application/json");
+  /* download() 已给出下载提示与兜底链接 */};
+$("importStructBtn").onclick=()=>$("importStructFile").click();
+$("importStructFile").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(txt=>{
+    let st;try{st=JSON.parse(txt)}catch(err){toast("导入失败：不是有效的 JSON");return}
+    if(!applyStructure(st)){toast("导入失败：不是分类结构文件");return}
+    toast("分类结构已应用：包含的资产按你的补丁归类和布局，不包含的不显示。");
+  });
+  e.target.value="";
+};
+$("exportJson").onclick=()=>download("assets.json",JSON.stringify(state,null,2),"application/json");
+$("exportCsv").onclick=()=>{
+  const rows=[["名称","代码","平台","当前持有金额(元)","主分类","金融标签","地域标签","自定义标签"]];
+  state.assets.forEach(a=>rows.push([a.name,a.code,a.platform,(a.market_value_cents/100).toFixed(2),a.bucket,
+    ((a.tags||{}).financial||[])[0]||"",((a.tags||{}).region||[])[0]||"",((a.tags||{}).custom||[])[0]||""]));
+  download("assets.csv","\ufeff"+rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
+};
+
+// 导入新资产证明数据（Skill 识别后的 assets.json）：按 平台+代码 匹配，
+// 同基金不同 App 分开算；匹配到的只更新金额，归类和位置不变；新资产进待确认。
+// 同平台新证明里没有的旧资产，说明用户已清仓，直接删除；其他平台资产不在本次证明范围内，保留不动。
+$("importBtn").onclick=()=>{
+  const plats=[...new Set(state.assets.map(a=>a.platform||"未知来源"))];
+  let m=$("importModal");if(m)m.remove();
+  m=document.createElement("div");m.id="importModal";
+  m.style.cssText="position:fixed;inset:0;background:rgba(30,32,48,.35);z-index:110;display:flex;align-items:center;justify-content:center";
+  m.innerHTML=`<div style="background:#fff;border-radius:20px;padding:26px;width:420px;max-height:80vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.25);animation:startIn .35s cubic-bezier(.22,1,.36,1)">
+  <h3 style="margin:0 0 6px">导入资产数据</h3><p style="color:#6b7086;font-size:13px;margin:0 0 12px">可把已载入的账单加入当前画面，或选择新的预处理 JSON 证明。</p><button id="importFileBtn" style="width:100%;margin:0 0 14px;background:#f0efff;color:#6c5ce7;border:1px solid #d9d4ff;border-radius:12px;padding:11px;cursor:pointer">＋ 选择新的资产数据文件</button>
+  ${plats.map(pl=>{const fn=((state.sources||[]).find(x=>x.platform===pl)||{}).file_name||pl;
+    const on=!(state.hidden_platforms||[]).includes(pl);
+    return `<label style="display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #e6e8f2;border-radius:12px;margin-bottom:8px;cursor:pointer">
+    <input type="checkbox" data-importplat="${esc(pl)}" ${on?"checked":""} style="accent-color:#6c5ce7;width:17px;height:17px">
+    <span><b>${esc(fn)}</b><br><small style="color:#8a8fa3">${esc(pl)}${on?" · 已在画面中":""}</small></span></label>`}).join("")}
+  <div style="display:flex;gap:10px;margin-top:16px">
+  <button id="importConfirm" style="flex:1;background:#6c5ce7;color:#fff;border:0;border-radius:12px;padding:12px;cursor:pointer">导入所选</button>
+  <button id="importCancel" style="flex:1;background:#fff;border:1px solid #d8dbe8;border-radius:12px;padding:12px;cursor:pointer">取消</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick=e=>{if(e.target===m)m.remove()};
+  $("importCancel").onclick=()=>m.remove();
+  $("importFileBtn").onclick=()=>{m.remove();$("importFile").click()};
+  $("importConfirm").onclick=()=>{
+    const sel=[...m.querySelectorAll("[data-importplat]:checked")].map(x=>x.dataset.importplat);
+    if(!sel.length){toast("至少选择一份账单");return}
+    state.hidden_platforms=plats.filter(x=>!sel.includes(x));
+    mode=sel.length===1?"bucket":"material";
+    m.remove();layout(false);render();
+    toast("已导入 "+sel.length+" 份账单到当前画面")};
+};
+$("importFile").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(txt=>{
+    let nd;try{nd=JSON.parse(txt)}catch(err){toast("导入失败：不是有效的 JSON");return}
+    const incoming=nd.assets||[];if(!incoming.length){toast("导入失败：没有资产数据");return}
+    snapshot();
+    const byId=new Map(state.assets.map(a=>[identity(a),a]));
+    let updated=0,added=0;const seen=new Set(),seenAmt=new Map();
+    incoming.forEach(na=>{
+      const k=identity(na);
+      if(seen.has(k)){ // 同一材料里同平台同代码重复出现：金额相同只算一次，不同合并相加
+        if(seenAmt.get(k)!==na.market_value_cents){const old=byId.get(k);
+          if(old)old.market_value_cents+=na.market_value_cents;seenAmt.set(k,na.market_value_cents)}
+        return}
+      seen.add(k);seenAmt.set(k,na.market_value_cents);
+      const old=byId.get(k);
+      if(old){old.market_value_cents=na.market_value_cents;old.name=na.name||old.name;delete old.stale;updated++}
+      else{na.id="a"+Math.random().toString(36).slice(2,9);na.bucket=na.bucket||"待人工确认";
+        const srcNames=(nd.sources||[]).map(x=>x.file_name).filter(Boolean);
+        const cache=JSON.parse(localStorage.getItem("guoguo-classified-cache")||"{}");
+        srcNames.forEach(fn=>{const hit=(cache[fn]||{})[k];
+          if(hit){na.bucket=hit.bucket||na.bucket;if(hit.tags)na.tags=hit.tags}});
+        const as=(state.structure_assignments||{})[k];
+          if(as){if(as.bucket)na.bucket=as.bucket;na.tags=na.tags||{financial:[],region:[],custom:[]};
+          ["financial","region","custom"].forEach(dim=>{if(as[dim])na.tags[dim]=[as[dim]]})}
+        if(na.bucket&&!state.bucket_registry.includes(na.bucket))state.bucket_registry.push(na.bucket);
+        ensureMaterialBucket(na.platform||"未知来源",na.bucket);
+        state.assets.push(na);byId.set(k,na);added++}
+    });
+    const inPlatforms=new Set(incoming.map(a=>normPlatform(a.platform)));
+    (nd.sources||[]).forEach(x=>{if(x.platform)inPlatforms.add(normPlatform(x.platform))});
+    const before=state.assets.length;
+    state.assets=state.assets.filter(a=>seen.has(identity(a))||!inPlatforms.has(normPlatform(a.platform)));
+    state.assets.forEach(a=>delete a.stale);
+    const deleted=before-state.assets.length;
+    // 缓存本次 AI 分类结果（按来源文件名），下次同名文件导入直接复用
+    try{const cache=JSON.parse(localStorage.getItem("guoguo-classified-cache")||"{}");
+      (nd.sources||[]).forEach(src=>{if(!src.file_name)return;cache[src.file_name]=cache[src.file_name]||{};
+        state.assets.forEach(a=>{cache[src.file_name][identity(a)]={bucket:a.bucket,tags:a.tags}})});
+      localStorage.setItem("guoguo-classified-cache",JSON.stringify(cache))}catch(e){}
+    if(nd.sources){
+      const importedPlatforms=new Set(nd.sources.map(x=>normPlatform(x.platform)));
+      state.sources=[...(state.sources||[]).filter(x=>!importedPlatforms.has(normPlatform(x.platform))),...nd.sources];
+      state.hidden_platforms=(state.hidden_platforms||[]).filter(pl=>!importedPlatforms.has(normPlatform(pl)));
+    }
+    if(nd.snapshot_date)state.snapshot_date=nd.snapshot_date;
+    if(new Set(state.assets.map(a=>a.platform).filter(Boolean)).size>1)mode="material";
+    layout(false);render();saveNow();
+    toast(`导入完成：更新金额 ${updated} 项，新增 ${added} 项，同平台已清仓删除 ${deleted} 项（新证明里没有的旧资产直接删除，其他平台保留）。`);
+  });
+  e.target.value="";
+};
+function showStart(fromImport){
+  const plats=[...new Set(state.assets.map(a=>a.platform||"未知来源"))];
+  if(plats.length<=2&&!fromImport)return;
+  const scr=$("startScreen");scr.style.display="block";
+  const inner=$("startInner");inner.style.animation="none";void inner.offsetWidth;inner.style.animation="";
+  $("startList").innerHTML=plats.map(pl=>{
+    const list=state.assets.filter(a=>(a.platform||"未知来源")===pl);
+    const sum=list.reduce((x,a)=>x+(a.market_value_cents||0),0);
+    const fn=((state.sources||[]).find(x=>x.platform===pl)||{}).file_name||pl+"资产证明";
+    return `<label style="background:#fff;border:1px solid #e6e8f2;border-radius:18px;padding:20px;cursor:pointer;display:block;animation:cardIn .5s cubic-bezier(.22,1,.36,1) both">
+      <input type="checkbox" data-startplat="${esc(pl)}" checked style="width:18px;height:18px;accent-color:#6c5ce7">
+      <div style="font-weight:700;font-size:16px;margin:10px 0 4px">${esc(fn)}</div>
+      <div style="color:#6b7086;font-size:13px">${esc(pl)} · ${list.length} 项资产</div>
+      <div style="font-size:20px;font-weight:700;margin-top:10px">${money(sum)}</div>
+      <button data-openone="${esc(pl)}" style="margin-top:14px;background:#f0efff;color:#6c5ce7;border:0;border-radius:10px;padding:9px 16px;cursor:pointer">单独打开</button></label>`}).join("");
+  $("startSelectAll").onclick=()=>document.querySelectorAll("[data-startplat]").forEach(x=>x.checked=true);
+  $("startSelectNone").onclick=()=>document.querySelectorAll("[data-startplat]").forEach(x=>x.checked=false);
+  document.querySelectorAll("[data-openone]").forEach(b=>b.onclick=e=>{e.preventDefault();
+    const pl=b.dataset.openone;
+    state.hidden_platforms=plats.filter(x=>x!==pl);mode="bucket";
+    scr.style.display="none";layout(false);render()});
+  $("startOpen").onclick=()=>{
+    const sel=[...document.querySelectorAll("[data-startplat]:checked")].map(x=>x.dataset.startplat);
+    if(!sel.length){toast("至少选择一份账单");return}
+    const newly=sel.filter(pl=>(state.hidden_platforms||[]).includes(pl));
+    state.hidden_platforms=plats.filter(x=>!sel.includes(x));
+    mode=sel.length===1?"bucket":"material";
+    scr.style.display="none";layout(false);render()};
+  $("startAll").onclick=()=>{state.hidden_platforms=[];mode="material";
+    scr.style.display="none";layout(false);render()};
+}
+normalizeState();if(!restoreSaved())layout(true);normalizeState();
+if(migratedInfo)toast("已恢复你之前的手动分类（"+migratedInfo.matched+" 项资产，来自旧版 v"+migratedInfo.ver+" 画布），金额以新版为准");
+showStart(false);
+// 防空白：保存的视野跑偏/缩放异常时自动回到内容
+if(!isFinite(panX)||!isFinite(panY)||!isFinite(scale)||scale<.05||scale>3){panX=24;panY=14;scale=.6}
+render();
+requestAnimationFrame(()=>{const r=$("wrap").getBoundingClientRect();
+  const any=[...document.querySelectorAll(".node")].some(el=>{const b=el.getBoundingClientRect();
+    return b.right>r.left&&b.left<r.right&&b.bottom>r.top&&b.top<r.bottom});
+  if(!any)$("fitBtn").click()});
+</script></body></html>

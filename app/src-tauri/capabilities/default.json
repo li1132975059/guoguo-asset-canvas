@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","description":"果果资产画布默认权限：只开窗口与拖放事件，文件读写走 Rust 命令","identifier":"default","permissions":["core:default","core:event:allow-listen"],"windows":["main"]}
