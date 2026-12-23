@@ -24,7 +24,7 @@ jobs:
       - name: unzip app code
         shell: bash
         run: |
-          if [ ! -d app/src-tauri ]; then unzip -o guoguo-app-push.zip; fi
+          if [ ! -d app/src-tauri ]; then python3 -m zipfile -e guoguo-app-push.zip .; fi
           ls app
       - name: commit app source
         if: matrix.os == 'macos-latest'
@@ -53,7 +53,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          projectPath: app/src-tauri
+          projectPath: app
           tagName: app-v__VERSION__
           releaseName: "果果资产画布本地应用版 v__VERSION__"
           releaseBody: "双击打开的本地应用版：拖入 assets.json 调整分类，状态自动存本地，分类结构直接保存。首次打开的系统警告绕过方法见 app/README.md。"
